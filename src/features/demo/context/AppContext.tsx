@@ -498,6 +498,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
   // Data states
   const [posts, setPosts] = useState<Post[]>(mockPosts);
   const postsRef = useRef<Post[]>(mockPosts);
+  const profilePostsByUserRef = useRef<Map<string, Map<string, Post>>>(
+    new Map(),
+  );
+  const profilePostsAccountIdRef = useRef<string | null>(null);
   const feedChannelRef = useRef<BroadcastChannel | null>(null);
   const initializedFeedSyncRef = useRef(false);
   const [profilePhotoHistory, setProfilePhotoHistory] = useState<
@@ -791,6 +795,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
       setFeedSeenAt(null);
       setNewFeedCount(0);
       setApiFeedCursor(initialApiFeedCursor);
+      profilePostsByUserRef.current.clear();
+      profilePostsAccountIdRef.current = null;
       if (postsSourceRef.current === 'api') {
         postsSourceRef.current = 'demo';
         setPosts(mockPosts);
@@ -798,6 +804,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
       return;
     }
     postsSourceRef.current = 'api';
+    if (profilePostsAccountIdRef.current !== apiFeedUserId) {
+      profilePostsByUserRef.current.clear();
+      profilePostsAccountIdRef.current = apiFeedUserId;
+    }
     let cancelled = false;
     setPosts([]);
     setApiFeedCursor(initialApiFeedCursor);
@@ -806,7 +816,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     loadApiFeedPage(rawCurrentUserRef.current, initialApiFeedCursor)
       .then((loaded) => {
         if (!cancelled) {
-          setPosts(loaded.posts);
+          const currentProfilePosts =
+            profilePostsByUserRef.current.get(viewingUserIdRef.current ?? '');
+          const mergedPosts = new Map(
+            loaded.posts.map((post) => [post.id, post]),
+          );
+          for (const post of currentProfilePosts?.values() ?? []) {
+            if (!mergedPosts.has(post.id)) mergedPosts.set(post.id, post);
+          }
+          setPosts([...mergedPosts.values()]);
           setApiFeedCursor(loaded.cursor);
           setFeedSeenAt(Date.now());
           setNewFeedCount(0);
@@ -851,6 +869,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     const page = await postsApi.getUserPosts(numericId, after);
     const incoming = page.items.filter((dto) => dto.post_id != null)
       .map((dto) => postFromApi(dto, currentUser));
+    const userPosts =
+      profilePostsByUserRef.current.get(userId) ?? new Map<string, Post>();
+    for (const post of incoming) userPosts.set(post.id, post);
+    profilePostsByUserRef.current.set(userId, userPosts);
     setPosts((previous) => {
       const known = new Set(previous.map((post) => post.id));
       return [...previous, ...incoming.filter((post) => !known.has(post.id))];
@@ -1709,15 +1731,21 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
           .filter((dto) => dto.post_id != null)
           .map((dto) => postFromApi(dto, rawCurrentUserRef.current));
         if (!loaded.length) return;
+        const userPosts =
+          profilePostsByUserRef.current.get(viewingUserId) ??
+          new Map<string, Post>();
+        for (const post of loaded) userPosts.set(post.id, post);
+        profilePostsByUserRef.current.set(viewingUserId, userPosts);
         setPosts((previous) => {
-          const byId = new Map(loaded.map((post) => [post.id, post]));
-          const merged = previous.map((post) => {
-            const fresh = byId.get(post.id);
-            if (!fresh) return post;
-            byId.delete(post.id);
-            return { ...fresh, comments: post.comments };
-          });
-          return [...merged, ...byId.values()];
+          const byId = new Map(previous.map((post) => [post.id, post]));
+          for (const post of loaded) {
+            const existing = byId.get(post.id);
+            byId.set(
+              post.id,
+              existing ? { ...post, comments: existing.comments } : post,
+            );
+          }
+          return [...byId.values()];
         });
       })
       .catch(() => undefined);
