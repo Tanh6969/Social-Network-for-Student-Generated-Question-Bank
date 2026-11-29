@@ -60,4 +60,14 @@ describe('profile user mapping', () => {
 
     expect(user.classOrTitle).toBe('');
   });
+
+  it('does not display a numeric class value as a student code when the code is omitted', () => {
+    const user = userFromProfile({
+      ...profile,
+      class_name: '20235797',
+      student_lecturer_code: undefined,
+    });
+
+    expect(user.classOrTitle).toBe('');
+  });
 });

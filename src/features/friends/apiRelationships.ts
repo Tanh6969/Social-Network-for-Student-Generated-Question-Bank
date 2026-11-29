@@ -29,7 +29,6 @@ export function basicUser(info: {
   frame_url?: string;
   role?: string;
   school_faculty?: string;
-  code?: string;
 }): User {
   const role = toRole(info.role);
   return {
@@ -43,7 +42,7 @@ export function basicUser(info: {
     coverImage: DEFAULT_COVER,
     bio: '',
     faculty: info.school_faculty || '',
-    classOrTitle: info.code || (info.role === 'LECTURER' ? 'Giảng viên' : ''),
+    classOrTitle: role === 'LECTURER' ? 'Giảng viên' : '',
     points: 0,
     approvedQuestionsCount: 0,
     friendsCount: 0,
@@ -59,7 +58,8 @@ export function userFromProfile(profile: ProfileResponse): User {
   const className = profile.class_name?.trim();
   const studentCode = profile.student_lecturer_code?.trim();
   const classIsStudentCode =
-    Boolean(className) && className === studentCode;
+    Boolean(className) &&
+    (className === studentCode || /^\d{6,}$/u.test(className));
   return {
     ...basicUser(profile),
     roleVerified: profile.role === 'STUDENT' || profile.role === 'LECTURER',
