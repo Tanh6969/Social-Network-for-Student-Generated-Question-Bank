@@ -237,7 +237,7 @@ describe('quan hệ — phiên thật', () => {
     );
   });
 
-  it('tìm người dùng: chỉ lấy kết quả USER có id', async () => {
+  it('tìm người dùng: chỉ lấy USER có id và không gán MSSV làm lớp sinh hoạt', async () => {
     respond = () =>
       envelope({
         items: [
@@ -247,6 +247,7 @@ describe('quan hệ — phiên thật', () => {
               user_id: 163,
               full_name: 'Nguyễn Mạnh Tiếp',
               major: 'KHMT',
+              student_lecturer_code: '20235797',
             },
           },
           { type: 'USER', user: {} },
@@ -261,7 +262,8 @@ describe('quan hệ — phiên thật', () => {
       expect.objectContaining({
         id: '163',
         name: 'Nguyễn Mạnh Tiếp',
-        classOrTitle: 'KHMT',
+        major: 'KHMT',
+        classOrTitle: '',
         roleVerified: false,
       }),
     ]);

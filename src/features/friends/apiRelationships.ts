@@ -83,10 +83,7 @@ export function userFromSearch(result: UserSearchResultDto): User {
     bio: result.bio || '',
     faculty: result.school_faculty || '',
     major: result.major || undefined,
-    classOrTitle:
-      result.major ||
-      result.student_lecturer_code ||
-      (role === 'LECTURER' ? 'Giảng viên' : ''),
+    classOrTitle: role === 'LECTURER' ? 'Giảng viên' : '',
     approvedQuestionsCount: result.total_proposed_questions ?? 0,
     followersCount: result.followers_count ?? 0,
     verifiedLecturer: role === 'LECTURER' ? true : undefined,
