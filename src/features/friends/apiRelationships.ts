@@ -58,7 +58,7 @@ export function userFromProfile(profile: ProfileResponse): User {
   const className = profile.class_name?.trim();
   const studentCode = profile.student_lecturer_code?.trim();
   const classIsStudentCode =
-    Boolean(className) &&
+    !!className &&
     (className === studentCode || /^\d{6,}$/u.test(className));
   return {
     ...basicUser(profile),
