@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { BookOpen, Calendar, Info, PlayCircle } from 'lucide-react';
-import { errorMessage } from '../../../api';
+import { errorMessage, isApiSession } from '../../../api';
 import {
   practiceGateway,
   type ProfileOwner,
 } from '../../proposals/practiceGateway';
 import type { SubmissionSessionSummary } from '../../proposals/types';
 import { PracticeSessionModal } from '../../practice/components/PracticeSessionModal';
+import { ApiExamRoom } from '../../bank/components/ApiExamRoom';
 import { CardListSkeleton } from '../../../shared/components/Skeleton';
 
 interface ProfileQuestionSetsProps {
   owner: ProfileOwner;
+  currentUserId: string;
   isMe: boolean;
   showToast: (
     message: string,
@@ -24,6 +26,7 @@ interface ProfileQuestionSetsProps {
  */
 export const ProfileQuestionSets: React.FC<ProfileQuestionSetsProps> = ({
   owner,
+  currentUserId,
   isMe,
   showToast,
 }) => {
@@ -117,9 +120,10 @@ export const ProfileQuestionSets: React.FC<ProfileQuestionSetsProps> = ({
                   <button
                     type="button"
                     onClick={() => setPracticeId(s.session_id!)}
-                    className="flex items-center gap-1.5 rounded-lg bg-fb-blue px-3 py-1.5 font-semibold text-white hover:bg-fb-blue-hover"
+                    aria-label={`Bắt đầu luyện tập: ${s.title}`}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-fb-blue px-3 py-2 font-semibold text-white transition hover:bg-fb-blue-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                   >
-                    <PlayCircle className="h-4 w-4" /> Luyện tập
+                    <PlayCircle className="h-4 w-4" /> Bắt đầu luyện tập
                   </button>
                 )}
               </div>
@@ -129,11 +133,20 @@ export const ProfileQuestionSets: React.FC<ProfileQuestionSetsProps> = ({
       )}
 
       {practiceId !== null && (
-        <PracticeSessionModal
-          sessionId={practiceId}
-          onClose={() => setPracticeId(null)}
-          showToast={showToast}
-        />
+        isApiSession() ? (
+          <ApiExamRoom
+            sessionId={practiceId}
+            currentUserId={currentUserId}
+            onClose={() => setPracticeId(null)}
+            showToast={showToast}
+          />
+        ) : (
+          <PracticeSessionModal
+            sessionId={practiceId}
+            onClose={() => setPracticeId(null)}
+            showToast={showToast}
+          />
+        )
       )}
     </div>
   );

@@ -107,6 +107,15 @@ export const ProfileView: React.FC = () => {
     : currentUser;
   const isMe = targetUser.id === currentUser.id;
   useEffect(() => {
+    if (
+      activeTab === 'QUESTION_SETS' &&
+      (!isMe || targetUser.role !== 'STUDENT')
+    ) {
+      setActiveTabLocal('POSTS');
+    }
+  }, [activeTab, isMe, targetUser.role]);
+
+  useEffect(() => {
     if (sessionKind !== 'api') return;
     let cancelled = false;
     setProfileLoading(true);
@@ -538,8 +547,8 @@ export const ProfileView: React.FC = () => {
               { id: 'PHOTOS', label: 'Ảnh' },
               { id: 'BADGES', label: 'Huy hiệu' },
               { id: 'FRIENDS', label: `Bạn bè (${targetUser.friendsCount})` },
-              // Bộ câu hỏi chỉ có ở sinh viên (GET /users/{userId}/sessions)
-              ...(targetUser.role === 'STUDENT'
+              // Bộ câu hỏi chỉ hiển thị trên hồ sơ cá nhân của sinh viên.
+              ...(isMe && targetUser.role === 'STUDENT'
                 ? [{ id: 'QUESTION_SETS', label: 'Bộ câu hỏi' }]
                 : []),
             ].map((tab) => (
@@ -588,13 +597,16 @@ export const ProfileView: React.FC = () => {
       {activeTab === 'BADGES' && <ProfileBadges userId={targetUser.id} isMe={isMe} />}
 
       {/* ================= 2 CỘT DƯỚI ================= */}
-      {activeTab === 'QUESTION_SETS' && targetUser.role === 'STUDENT' && (
-        <ProfileQuestionSets
-          owner={targetUser}
-          isMe={isMe}
-          showToast={showToast}
-        />
-      )}
+      {activeTab === 'QUESTION_SETS' &&
+        isMe &&
+        targetUser.role === 'STUDENT' && (
+          <ProfileQuestionSets
+            owner={targetUser}
+            currentUserId={currentUser.id}
+            isMe={isMe}
+            showToast={showToast}
+          />
+        )}
 
       {activeTab !== 'PHOTOS' && activeTab !== 'QUESTION_SETS' && activeTab !== 'BADGES' && (
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 mt-4 px-2 sm:px-0">
