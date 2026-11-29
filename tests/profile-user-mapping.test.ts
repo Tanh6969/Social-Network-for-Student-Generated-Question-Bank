@@ -50,4 +50,14 @@ describe('profile user mapping', () => {
       classOrTitle: profile.class_name,
     });
   });
+
+  it('does not display the student code as the class when profile fields are duplicated', () => {
+    const user = userFromProfile({
+      ...profile,
+      class_name: '20235797',
+      student_lecturer_code: '20235797',
+    });
+
+    expect(user.classOrTitle).toBe('');
+  });
 });

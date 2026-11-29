@@ -56,6 +56,10 @@ export function basicUser(info: {
 /** Hồ sơ đầy đủ (GET /users/{id}). */
 export function userFromProfile(profile: ProfileResponse): User {
   const role = toRole(profile.role);
+  const className = profile.class_name?.trim();
+  const studentCode = profile.student_lecturer_code?.trim();
+  const classIsStudentCode =
+    Boolean(className) && className === studentCode;
   return {
     ...basicUser(profile),
     roleVerified: profile.role === 'STUDENT' || profile.role === 'LECTURER',
@@ -65,7 +69,8 @@ export function userFromProfile(profile: ProfileResponse): User {
     faculty: profile.school_faculty || '',
     major: profile.major || undefined,
     classOrTitle:
-      profile.class_name || (role === 'LECTURER' ? 'Giảng viên' : ''),
+      (classIsStudentCode ? '' : className) ||
+      (role === 'LECTURER' ? 'Giảng viên' : ''),
     points: profile.gamification_points ?? 0,
     approvedQuestionsCount: profile.total_proposed_questions ?? 0,
     friendsCount: profile.friends_count ?? 0,
