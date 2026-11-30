@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router';
 import { useApp } from '../../features/demo/context/AppContext';
 import { AvatarWithFrame } from './AvatarWithFrame';
 import {
@@ -21,7 +22,8 @@ import {
   X,
   FileCode,
   FilePlus,
-  Database
+  Database,
+  FileText,
 } from 'lucide-react';
 import { MainTab } from '../../features/demo/types';
 import { proposalGateway } from '../../features/proposals/proposalGateway';
@@ -32,6 +34,16 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { isApiSession } from '../../api/session-mode';
 import { prefetchBank } from '../../features/bank/bankQuery';
+import { searchApi, type SearchResultItemDto } from '../../api/search';
+
+interface SearchSuggestionItem {
+  id: string;
+  kind: 'USER' | 'GROUP' | 'SUBJECT' | 'SESSION' | 'POST' | 'QUESTION';
+  title: string;
+  subtitle: string;
+  imageUrl?: string;
+  onSelect: () => void;
+}
 
 export const Navbar: React.FC = () => {
   const {
@@ -59,12 +71,19 @@ export const Navbar: React.FC = () => {
     unreadNotificationsCount,
     pendingFriendRequestsCount,
     openPostById,
+    allUsers,
+    posts,
+    friendStatuses,
+    isBlockedEitherWay,
+    setActivePostDetail,
+    setActiveQuizQuestion,
     sessions,
     questions,
     setIsTourGuideOpen,
     switchRole,
     logout
   } = useApp();
+  const navigate = useNavigate();
 
   // Rê chuột / focus vào Ngân hàng đề thì tải trước dữ liệu (bỏ qua nếu cache còn mới).
   const queryClient = useQueryClient();
@@ -82,6 +101,299 @@ export const Navbar: React.FC = () => {
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isGridMenuOpen, setIsGridMenuOpen] = useState(false);
+  const [apiSuggestionItems, setApiSuggestionItems] = useState<
+    SearchResultItemDto[]
+  >([]);
+  const [isSuggestLoading, setIsSuggestLoading] = useState(false);
+
+  const trimmedSearchQuery = searchQuery.trim();
+
+  useEffect(() => {
+    if (!apiSession || !trimmedSearchQuery) {
+      setApiSuggestionItems([]);
+      setIsSuggestLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setIsSuggestLoading(true);
+    const timer = window.setTimeout(() => {
+      Promise.allSettled([
+        searchApi.search({ query: trimmedSearchQuery, type: 'ALL', limit: 8 }),
+        searchApi.search({ query: trimmedSearchQuery, type: 'USER', limit: 5 }),
+      ])
+        .then(([allRes, userRes]) => {
+          if (cancelled) return;
+          const allItems =
+            allRes.status === 'fulfilled' ? allRes.value.items : [];
+          const userItems =
+            userRes.status === 'fulfilled' ? userRes.value.items : [];
+          setApiSuggestionItems([...userItems, ...allItems]);
+        })
+        .catch(() => {
+          if (!cancelled) setApiSuggestionItems([]);
+        })
+        .finally(() => {
+          if (!cancelled) setIsSuggestLoading(false);
+        });
+    }, 180);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [apiSession, trimmedSearchQuery]);
+
+  const liveSuggestions = useMemo<SearchSuggestionItem[]>(() => {
+    const q = trimmedSearchQuery.toLowerCase();
+    if (!q) return [];
+    const results: SearchSuggestionItem[] = [];
+    const seenKeys = new Set<string>();
+    const pushItem = (item: SearchSuggestionItem) => {
+      if (seenKeys.has(item.id) || results.length >= 9) return;
+      seenKeys.add(item.id);
+      results.push(item);
+    };
+
+    // 1. Kết quả trực tiếp từ API tìm kiếm (USER, SUBJECT, SESSION, POST, QUESTION)
+    for (const dto of apiSuggestionItems) {
+      if (dto.user?.user_id != null) {
+        const uid = String(dto.user.user_id);
+        if (isBlockedEitherWay(uid)) continue;
+        const isFriend = friendStatuses[uid] === 'FRIEND';
+        const roleLabel =
+          dto.user.role === 'LECTURER' ? 'Giảng viên' : 'Sinh viên';
+        const detailPart =
+          dto.user.major ||
+          dto.user.school_faculty ||
+          dto.user.student_lecturer_code ||
+          'UniSocial';
+        pushItem({
+          id: `user-${uid}`,
+          kind: 'USER',
+          title: dto.user.full_name || `Người dùng #${uid}`,
+          subtitle: `${roleLabel} · ${detailPart}${isFriend ? ' · Bạn bè' : ''}`,
+          imageUrl: dto.user.avatar_url || '/default-avatar.svg',
+          onSelect: () => {
+            setIsSearchOpen(false);
+            setViewingUserId(uid === currentUser.id ? null : uid);
+            setActiveTab('profile');
+          },
+        });
+      } else if (dto.subject?.subject_id != null) {
+        const sid = dto.subject.subject_id;
+        pushItem({
+          id: `subject-${sid}`,
+          kind: 'SUBJECT',
+          title: dto.subject.subject_name || `Môn học #${sid}`,
+          subtitle: `Môn học${dto.subject.subject_code ? ` · ${dto.subject.subject_code}` : ''}`,
+          onSelect: () => {
+            setIsSearchOpen(false);
+            navigate(`/bank?subject=${sid}`);
+          },
+        });
+      } else if (dto.session?.session_id != null) {
+        const sessId = dto.session.session_id;
+        pushItem({
+          id: `session-${sessId}`,
+          kind: 'SESSION',
+          title: dto.session.title || `Bộ câu hỏi #${sessId}`,
+          subtitle: `Bộ câu hỏi · ${dto.session.subject_name || 'Ôn tập'}${
+            dto.session.question_count != null
+              ? ` · ${dto.session.question_count} câu hỏi`
+              : ''
+          }`,
+          onSelect: () => {
+            setIsSearchOpen(false);
+            navigate(`/bank?session=${sessId}`);
+          },
+        });
+      } else if (dto.post?.post_id != null) {
+        const pid = dto.post.post_id;
+        const snippet = (dto.post.content || 'Bài viết chia sẻ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        pushItem({
+          id: `post-${pid}`,
+          kind: 'POST',
+          title: snippet,
+          subtitle: `Bài viết · ${dto.post.author_name || 'Thành viên'}${
+            dto.post.react_count
+              ? ` · ${dto.post.react_count} lượt thích`
+              : ''
+          }`,
+          imageUrl:
+            dto.post.media_urls?.[0] ||
+            dto.post.author_avatar_url ||
+            '/default-avatar.svg',
+          onSelect: () => {
+            setIsSearchOpen(false);
+            void openPostById(pid);
+          },
+        });
+      } else if (dto.question?.question_id != null) {
+        const qid = dto.question.question_id;
+        const snippet = (dto.question.content || 'Câu hỏi trắc nghiệm')
+          .replace(/\s+/g, ' ')
+          .trim();
+        pushItem({
+          id: `question-${qid}`,
+          kind: 'QUESTION',
+          title: snippet,
+          subtitle: `Câu hỏi · ${dto.question.subject_name || 'Ngân hàng đề'}`,
+          onSelect: () => {
+            setIsSearchOpen(false);
+            if (dto.question?.session_id != null) {
+              navigate(`/bank?session=${dto.question.session_id}`);
+            } else {
+              triggerSearch(trimmedSearchQuery);
+            }
+          },
+        });
+      }
+    }
+
+    // 2. Gợi ý tức thì từ danh sách người dùng đã biết trong bộ nhớ
+    for (const u of allUsers) {
+      if (isBlockedEitherWay(u.id)) continue;
+      if (
+        u.name.toLowerCase().includes(q) ||
+        u.classOrTitle.toLowerCase().includes(q) ||
+        u.faculty.toLowerCase().includes(q)
+      ) {
+        const isFriend = friendStatuses[u.id] === 'FRIEND';
+        const roleLabel = u.role === 'LECTURER' ? 'Giảng viên' : 'Sinh viên';
+        const meta =
+          u.classOrTitle ||
+          u.faculty ||
+          (u.followersCount > 0
+            ? `${u.followersCount} người theo dõi`
+            : 'UniSocial');
+        pushItem({
+          id: `user-${u.id}`,
+          kind: 'USER',
+          title: u.name,
+          subtitle: `${roleLabel} · ${meta}${isFriend ? ' · Bạn bè' : ''}`,
+          imageUrl: u.avatar || '/default-avatar.svg',
+          onSelect: () => {
+            setIsSearchOpen(false);
+            setViewingUserId(u.id === currentUser.id ? null : u.id);
+            setActiveTab('profile');
+          },
+        });
+      }
+    }
+
+    // 3. Gợi ý Nhóm chat (GROUP conversations)
+    for (const conv of conversations) {
+      if (
+        conv.type === 'GROUP' &&
+        conv.partner.name.toLowerCase().includes(q)
+      ) {
+        const memberCount = conv.memberCount ?? conv.members?.length ?? 3;
+        pushItem({
+          id: `group-${conv.id}`,
+          kind: 'GROUP',
+          title: conv.partner.name,
+          subtitle: `Nhóm chat · ${memberCount} thành viên`,
+          imageUrl: conv.partner.avatar || '/default-avatar.svg',
+          onSelect: () => {
+            setIsSearchOpen(false);
+            setViewingUserId(null);
+            setActiveTab('messenger');
+          },
+        });
+      }
+    }
+
+    // 4. Gợi ý Bộ câu hỏi / Phiên ôn tập trong bộ nhớ
+    for (const sess of sessions) {
+      if (
+        sess.title.toLowerCase().includes(q) ||
+        sess.subject.toLowerCase().includes(q) ||
+        sess.chapter.toLowerCase().includes(q)
+      ) {
+        pushItem({
+          id: `session-${sess.id}`,
+          kind: 'SESSION',
+          title: sess.title,
+          subtitle: `Bộ câu hỏi · ${sess.subject} · ${sess.questions.length} câu hỏi`,
+          onSelect: () => {
+            setIsSearchOpen(false);
+            setViewingUserId(null);
+            setActiveTab('bank');
+          },
+        });
+      }
+    }
+
+    // 5. Gợi ý Bài viết trên bảng tin
+    for (const post of posts) {
+      if (isBlockedEitherWay(post.author.id)) continue;
+      if (
+        post.content.toLowerCase().includes(q) ||
+        post.author.name.toLowerCase().includes(q) ||
+        Boolean(post.subjectTag?.toLowerCase().includes(q))
+      ) {
+        const snippet =
+          post.content.replace(/\s+/g, ' ').trim() ||
+          `Bài viết của ${post.author.name}`;
+        pushItem({
+          id: `post-${post.id}`,
+          kind: 'POST',
+          title: snippet,
+          subtitle: `Bài viết · ${post.author.name}${
+            post.likesCount > 0 ? ` · ${post.likesCount} lượt thích` : ''
+          }`,
+          imageUrl:
+            post.mediaUrls?.[0] || post.author.avatar || '/default-avatar.svg',
+          onSelect: () => {
+            setIsSearchOpen(false);
+            setActivePostDetail(post);
+          },
+        });
+      }
+    }
+
+    // 6. Gợi ý Câu hỏi trong ngân hàng
+    for (const question of questions) {
+      if (
+        question.content.toLowerCase().includes(q) ||
+        question.subject.toLowerCase().includes(q) ||
+        question.chapter.toLowerCase().includes(q)
+      ) {
+        pushItem({
+          id: `question-${question.id}`,
+          kind: 'QUESTION',
+          title: question.content.replace(/\s+/g, ' ').trim(),
+          subtitle: `Câu hỏi · ${question.subject} · ${question.chapter}`,
+          onSelect: () => {
+            setIsSearchOpen(false);
+            setActiveQuizQuestion(question);
+          },
+        });
+      }
+    }
+
+    return results;
+  }, [
+    trimmedSearchQuery,
+    apiSuggestionItems,
+    allUsers,
+    conversations,
+    sessions,
+    posts,
+    questions,
+    friendStatuses,
+    isBlockedEitherWay,
+    currentUser.id,
+    setViewingUserId,
+    setActiveTab,
+    navigate,
+    openPostById,
+    setActivePostDetail,
+    setActiveQuizQuestion,
+    triggerSearch,
+  ]);
 
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const messengerRef = useRef<HTMLDivElement>(null);
@@ -225,7 +537,10 @@ export const Navbar: React.FC = () => {
               type="text"
               placeholder="Tìm kiếm môn học, bài viết..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                if (!isSearchOpen) toggleSearch(true);
+              }}
               onFocus={() => toggleSearch(true)}
               className="w-full h-10 pl-9 pr-8 rounded-full bg-fb-input text-sm text-fb-text placeholder-fb-text-2 focus:outline-hidden focus:ring-2 focus:ring-fb-blue transition-shadow"
             />
@@ -242,69 +557,134 @@ export const Navbar: React.FC = () => {
 
           {/* Search Dropdown (SOC.14) */}
           {isSearchOpen && (
-            <div className="absolute top-12 left-0 w-80 bg-fb-card rounded-lg shadow-xl border border-fb-divider p-3 z-[110] animate-in fade-in zoom-in-95 duration-150">
-              <div className="flex items-center justify-between text-xs text-fb-text-2 font-semibold px-2 mb-2">
-                <span>Tìm kiếm gần đây</span>
-                {savedSearches.length > 0 && (
-                  <button
-                    onClick={clearAllSavedSearches}
-                    className="text-fb-blue hover:underline"
-                  >
-                    Xóa tất cả
-                  </button>
-                )}
-              </div>
-
-              {savedSearches.length > 0 ? (
-                <div className="space-y-1 mb-3">
-                  {savedSearches.map((term, index) => (
+            <div className="absolute top-12 left-0 w-84 sm:w-92 bg-fb-card rounded-xl shadow-2xl border border-fb-divider p-2.5 z-[110] animate-in fade-in zoom-in-95 duration-150">
+              {trimmedSearchQuery ? (
+                <div className="space-y-1 max-h-[72vh] overflow-y-auto">
+                  {liveSuggestions.map((item) => (
                     <div
-                      key={index}
-                      className="flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-fb-hover cursor-pointer text-sm text-fb-text"
-                      onClick={() => {
-                        triggerSearch(term);
-                        setIsSearchOpen(false);
-                      }}
+                      key={item.id}
+                      onClick={item.onSelect}
+                      className="flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-fb-hover cursor-pointer transition group"
                     >
-                      <div className="flex items-center gap-2 truncate">
-                        <Search className="w-3.5 h-3.5 text-fb-text-3 shrink-0" />
-                        <span className="truncate">{term}</span>
+                      <div className="w-9 h-9 rounded-full bg-fb-btn group-hover:bg-fb-btn-hover flex items-center justify-center text-fb-text-2 shrink-0 transition">
+                        <Search className="w-4 h-4" />
                       </div>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          removeSavedSearch(term);
-                        }}
-                        className="text-fb-text-3 hover:text-fb-text-2 p-1"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-bold text-sm text-fb-text line-clamp-2 leading-snug">
+                          {item.title}
+                        </p>
+                        <p className="text-xs text-fb-text-2 truncate mt-0.5">
+                          {item.subtitle}
+                        </p>
+                      </div>
+                      <div className="w-10 h-10 rounded-xl overflow-hidden shrink-0 border border-fb-divider/60 bg-fb-input flex items-center justify-center">
+                        {item.imageUrl ? (
+                          <img
+                            src={item.imageUrl}
+                            alt=""
+                            className="w-full h-full object-cover"
+                          />
+                        ) : item.kind === 'GROUP' ? (
+                          <Users className="w-5 h-5 text-fb-blue" />
+                        ) : item.kind === 'SUBJECT' ||
+                          item.kind === 'SESSION' ? (
+                          <BookOpen className="w-5 h-5 text-fb-blue" />
+                        ) : (
+                          <FileText className="w-5 h-5 text-fb-text-2" />
+                        )}
+                      </div>
                     </div>
                   ))}
+
+                  {isSuggestLoading && liveSuggestions.length === 0 && (
+                    <p className="text-xs text-fb-text-2 px-3 py-3 text-center">
+                      Đang tìm gợi ý cho "{trimmedSearchQuery}"...
+                    </p>
+                  )}
+
+                  <div
+                    onClick={() => {
+                      triggerSearch(trimmedSearchQuery);
+                      setIsSearchOpen(false);
+                    }}
+                    className="flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-fb-hover cursor-pointer transition text-fb-blue"
+                  >
+                    <div className="w-9 h-9 rounded-full bg-fb-blue-soft flex items-center justify-center text-fb-blue shrink-0">
+                      <Search className="w-4 h-4" />
+                    </div>
+                    <span className="text-sm font-semibold truncate">
+                      Tìm tất cả kết quả cho "{trimmedSearchQuery}"
+                    </span>
+                  </div>
                 </div>
               ) : (
-                <p className="text-xs text-fb-text-3 px-2 py-1">Chưa có lịch sử tìm kiếm</p>
-              )}
+                <>
+                  <div className="flex items-center justify-between text-xs text-fb-text-2 font-semibold px-2 mb-2">
+                    <span>Tìm kiếm gần đây</span>
+                    {savedSearches.length > 0 && (
+                      <button
+                        onClick={clearAllSavedSearches}
+                        className="text-fb-blue hover:underline"
+                      >
+                        Xóa tất cả
+                      </button>
+                    )}
+                  </div>
 
-              <div className="border-t border-fb-divider pt-2">
-                <span className="text-xs text-fb-text-2 font-semibold px-2 block mb-1.5">
-                  Xu hướng ôn thi
-                </span>
-                <div className="flex flex-wrap gap-1.5 px-1">
-                  {trendingSearches.map((trend) => (
-                    <button
-                      key={trend}
-                      onClick={() => {
-                        triggerSearch(trend);
-                        setIsSearchOpen(false);
-                      }}
-                      className="text-xs px-2.5 py-1 bg-fb-input text-fb-text rounded-full hover:bg-fb-blue-soft hover:text-fb-blue transition"
-                    >
-                      {trend}
-                    </button>
-                  ))}
-                </div>
-              </div>
+                  {savedSearches.length > 0 ? (
+                    <div className="space-y-1 mb-3">
+                      {savedSearches.map((term, index) => (
+                        <div
+                          key={index}
+                          className="flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-fb-hover cursor-pointer text-sm text-fb-text"
+                          onClick={() => {
+                            triggerSearch(term);
+                            setIsSearchOpen(false);
+                          }}
+                        >
+                          <div className="flex items-center gap-2 truncate">
+                            <Search className="w-3.5 h-3.5 text-fb-text-3 shrink-0" />
+                            <span className="truncate">{term}</span>
+                          </div>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              removeSavedSearch(term);
+                            }}
+                            className="text-fb-text-3 hover:text-fb-text-2 p-1"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-fb-text-3 px-2 py-1">
+                      Chưa có lịch sử tìm kiếm
+                    </p>
+                  )}
+
+                  <div className="border-t border-fb-divider pt-2">
+                    <span className="text-xs text-fb-text-2 font-semibold px-2 block mb-1.5">
+                      Xu hướng ôn thi
+                    </span>
+                    <div className="flex flex-wrap gap-1.5 px-1">
+                      {trendingSearches.map((trend) => (
+                        <button
+                          key={trend}
+                          onClick={() => {
+                            triggerSearch(trend);
+                            setIsSearchOpen(false);
+                          }}
+                          className="text-xs px-2.5 py-1 bg-fb-input text-fb-text rounded-full hover:bg-fb-blue-soft hover:text-fb-blue transition"
+                        >
+                          {trend}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           )}
         </div>
