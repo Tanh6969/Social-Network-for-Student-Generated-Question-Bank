@@ -55,7 +55,7 @@ export function basicUser(info: {
 /** Hồ sơ đầy đủ (GET /users/{id}). */
 export function userFromProfile(profile: ProfileResponse): User {
   const role = toRole(profile.role);
-  const className = profile.class_name?.trim();
+  const className = profile.class_name?.trim() ?? '';
   const studentCode = profile.student_lecturer_code?.trim();
   const classIsStudentCode =
     Boolean(className) &&
