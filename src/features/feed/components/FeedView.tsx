@@ -216,6 +216,8 @@ export const FeedView: React.FC = () => {
                 0,
               )
             : post.commentsCount;
+          const canInteract =
+            sessionKind !== 'api' || post.apiTarget !== undefined;
 
           return (
             <article
@@ -346,7 +348,8 @@ export const FeedView: React.FC = () => {
               )}
 
               {/* Stats Bar */}
-              {(post.likesCount > 0 || visibleCommentsCount > 0) && (
+              {(post.likesCount > 0 ||
+                (canInteract && visibleCommentsCount > 0)) && (
                 <div className="flex items-center justify-between border-b border-fb-divider px-4 py-2.5 text-[15px] text-fb-text-2">
                   <div className="flex items-center gap-1.5">
                     {post.likesCount > 0 && (
@@ -358,7 +361,7 @@ export const FeedView: React.FC = () => {
                       </>
                     )}
                   </div>
-                  {visibleCommentsCount > 0 && (
+                  {canInteract && visibleCommentsCount > 0 && (
                     <button
                       type="button"
                       onClick={() => setActivePostDetail(post)}
@@ -371,29 +374,31 @@ export const FeedView: React.FC = () => {
               )}
 
               {/* Action Buttons: Thích | Bình luận | Chia sẻ */}
-              <div className="px-2 py-1 flex items-center justify-between text-[15px] font-semibold text-fb-text-2">
-                <button
-                  onClick={() => toggleLikePost(post.id)}
-                  className={`flex-1 py-2 rounded-lg flex items-center justify-center gap-2 hover:bg-fb-hover transition ${
-                    post.isLiked ? 'text-fb-blue' : ''
-                  }`}
-                >
-                  <ThumbsUp
-                    className={`w-5 h-5 ${post.isLiked ? 'fill-fb-blue' : ''}`}
-                  />
-                  <span>Thích</span>
-                </button>
+              {canInteract && (
+                <div className="px-2 py-1 flex items-center justify-between text-[15px] font-semibold text-fb-text-2">
+                  <button
+                    onClick={() => toggleLikePost(post.id)}
+                    className={`flex-1 py-2 rounded-lg flex items-center justify-center gap-2 hover:bg-fb-hover transition ${
+                      post.isLiked ? 'text-fb-blue' : ''
+                    }`}
+                  >
+                    <ThumbsUp
+                      className={`w-5 h-5 ${post.isLiked ? 'fill-fb-blue' : ''}`}
+                    />
+                    <span>Thích</span>
+                  </button>
 
-                <button
-                  onClick={() => setActivePostDetail(post, true)}
-                  className="flex-1 py-2 rounded-lg flex items-center justify-center gap-2 hover:bg-fb-hover transition"
-                >
-                  <MessageCircle className="w-5 h-5" />
-                  <span>Bình luận</span>
-                </button>
+                  <button
+                    onClick={() => setActivePostDetail(post, true)}
+                    className="flex-1 py-2 rounded-lg flex items-center justify-center gap-2 hover:bg-fb-hover transition"
+                  >
+                    <MessageCircle className="w-5 h-5" />
+                    <span>Bình luận</span>
+                  </button>
 
-                <PostShareButton postId={post.id} showToast={showToast} />
-              </div>
+                  <PostShareButton postId={post.id} showToast={showToast} />
+                </div>
+              )}
             </article>
           );
         })}
