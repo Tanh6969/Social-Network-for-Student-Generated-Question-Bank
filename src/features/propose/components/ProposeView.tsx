@@ -19,6 +19,8 @@ import {
 import type { SubmissionWithStatus } from '../../proposals/types';
 import { SubmissionDetailModal } from './SubmissionDetailModal';
 import { EditSubmissionModal } from './EditSubmissionModal';
+import { BulkImportModal, type BulkImportOptions } from './BulkImportModal';
+import type { ParsedQuestion } from '../bulkQuestionParser';
 import {
   FilePlus,
   ListOrdered,
@@ -40,6 +42,7 @@ import {
   ChevronLeft,
   Info,
   Clock,
+  ListPlus,
 } from 'lucide-react';
 import { CardListSkeleton } from '../../../shared/components/Skeleton';
 
@@ -122,6 +125,7 @@ export const ProposeView: React.FC = () => {
     },
   ]);
   const [activeQIndex, setActiveQIndex] = useState(0);
+  const [showBulkImport, setShowBulkImport] = useState(false);
 
   // Load lớp học phần (GET /sessions/my-enrolled-course-classes hoặc dữ liệu demo)
   const fetchEnrolledSubjects = useCallback(async () => {
@@ -250,6 +254,35 @@ export const ProposeView: React.FC = () => {
     };
     setQuestions([...questions, newQ]);
     setActiveQIndex(questions.length);
+  };
+
+  const handleBulkImport = (
+    parsed: ParsedQuestion[],
+    { replace, llmGenerated }: BulkImportOptions,
+  ) => {
+    const imported: LocalQuestion[] = parsed.map((q) => ({
+      content: q.content,
+      difficulty: 'UNCLASSIFIED',
+      media_urls: [],
+      options: q.options.map((o) => ({ ...o })),
+      explanation: q.explanation,
+      llm_generated: llmGenerated,
+      confidence: 3.5,
+    }));
+    // Một câu trống duy nhất (form mới mở) thì coi như chưa có gì, thay luôn.
+    const onlyBlank =
+      questions.length === 1 &&
+      !questions[0].content.trim() &&
+      questions[0].options.every((o) => !o.text.trim());
+    if (replace || onlyBlank) {
+      setQuestions(imported);
+      setActiveQIndex(0);
+    } else {
+      setActiveQIndex(questions.length);
+      setQuestions([...questions, ...imported]);
+    }
+    setShowBulkImport(false);
+    showToast(`Đã thêm ${imported.length} câu hỏi. Kiểm tra lại từng câu trước khi gửi.`, 'success');
   };
 
   const handleDeleteQuestion = (idx: number) => {
@@ -586,14 +619,24 @@ export const ProposeView: React.FC = () => {
                       </span>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={handleAddQuestion}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-fb-blue-soft text-fb-blue border border-fb-blue/30 text-sm font-semibold hover:bg-fb-blue/20 transition cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Thêm câu mới</span>
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowBulkImport(true)}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-fb-blue text-white text-sm font-semibold hover:bg-fb-blue-hover transition cursor-pointer"
+                      >
+                        <ListPlus className="w-4 h-4" />
+                        <span>Nhập nhanh</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleAddQuestion}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-fb-blue-soft text-fb-blue border border-fb-blue/30 text-sm font-semibold hover:bg-fb-blue/20 transition cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Thêm câu mới</span>
+                      </button>
+                    </div>
                   </div>
 
                   {/* Tabs các câu hỏi */}
@@ -1242,6 +1285,14 @@ export const ProposeView: React.FC = () => {
         onSuccess={() => fetchMySubmissions()}
         showToast={showToast}
       />
+
+      {/* Modal Nhập nhanh nhiều câu hỏi */}
+      {showBulkImport && (
+        <BulkImportModal
+          onClose={() => setShowBulkImport(false)}
+          onImport={handleBulkImport}
+        />
+      )}
     </div>
   );
 };
