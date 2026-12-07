@@ -119,7 +119,7 @@ export const AuthPage: React.FC = () => {
               <h1 className="text-[44px] sm:text-[60px] leading-none font-extrabold text-fb-blue tracking-tight">
                 UniSocial
               </h1>
-              <p className="mt-4 text-xl sm:text-[28px] leading-snug sm:leading-8 text-fb-text font-normal">
+              <p className="mt-4 text-xl sm:text-[28px] lg:text-2xl lg:whitespace-nowrap leading-snug sm:leading-8 text-fb-text font-normal">
                 Học cùng bạn bè, đóng góp cùng thầy cô.
               </p>
 
@@ -229,7 +229,7 @@ export const AuthPage: React.FC = () => {
 
       {/* Footer */}
       <footer className="bg-fb-card border-t border-fb-divider">
-        <div className="max-w-[1000px] mx-auto px-4 py-5 text-xs text-fb-text-2 text-center lg:text-left">
+        <div className="max-w-[1000px] mx-auto px-4 py-5 text-xs text-fb-text-2 text-center">
           UniSocial © 2026 · Mạng xã hội học tập & Ngân hàng đề thi Đại học
         </div>
       </footer>
