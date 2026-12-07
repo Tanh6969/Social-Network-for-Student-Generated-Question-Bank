@@ -17,7 +17,10 @@ import { gamesGateway } from '../gamesGateway';
 import { LeaderboardPanel } from './LeaderboardPanel';
 import { PredictionHistory } from './PredictionHistory';
 import { StudentGameCenter } from './StudentGameCenter';
-import { CardListSkeleton, SkeletonRows } from '../../../shared/components/Skeleton';
+import {
+  CardListSkeleton,
+  SkeletonRows,
+} from '../../../shared/components/Skeleton';
 
 type StudentMenu = 'CENTER' | 'LEADERBOARD' | 'BADGES' | 'HISTORY';
 
@@ -153,11 +156,7 @@ export const MinigameView: React.FC = () => {
   }, [isStudent, loadPredictions]);
 
   if (!isStudent) {
-    return (
-      <div className="mx-auto w-full max-w-[1440px] px-3 py-5 sm:px-6 lg:px-8">
-        <LecturerGameHub />
-      </div>
-    );
+    return <LecturerGameHub />;
   }
 
   // Mở hồ sơ từ bảng xếp hạng: demo ánh xạ sang người dùng mẫu; phiên thật chỉ
@@ -173,98 +172,119 @@ export const MinigameView: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1920px] px-2 py-4 sm:px-4 lg:px-6">
-      <div className="flex flex-col items-start gap-4 lg:flex-row lg:gap-6">
-        <aside className="w-full shrink-0 space-y-3 lg:sticky lg:top-18 lg:w-[280px] xl:w-[300px]">
-          <div className="rounded-lg bg-fb-card p-4 shadow-fb-card">
-            <div className="flex items-center gap-3">
-              <AvatarWithFrame user={currentUser} size="lg" />
-              <div>
-                <p className="font-semibold text-fb-text">{currentUser.name}</p>
-                <p className="flex items-center gap-1.5 text-sm text-fb-text-2">
-                  <Crown className="h-3.5 w-3.5 text-fb-blue" />
-                  {myRank?.rank
-                    ? `Hạng #${myRank.rank} học kỳ`
-                    : 'Chưa có hạng'}
-                </p>
-              </div>
-            </div>
-            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-fb-divider pt-3 text-center">
-              <div>
-                <span className="block text-lg font-bold text-fb-blue">
-                  {myRank?.total_points ?? 0}
-                </span>
-                <span className="text-xs text-fb-text-2">Điểm</span>
-              </div>
-              <div>
-                <span className="flex items-center justify-center gap-1 text-lg font-bold text-fb-warning">
-                  <Flame className="h-4 w-4" />
-                  {checkIn?.current_streak ?? 0}
-                </span>
-                <span className="text-xs text-fb-text-2">Ngày liên tiếp</span>
-              </div>
-              <div>
-                <span className="block text-lg font-bold text-fb-text">
-                  {badges?.length ?? 0}
-                </span>
-                <span className="text-xs text-fb-text-2">Huy hiệu</span>
-              </div>
+    <div className="w-full flex flex-col lg:flex-row items-start">
+      {/* Cột trái cùng kiểu trang Bạn bè / Đề xuất: panel trắng sát mép, cao hết màn hình */}
+      <aside className="scrollbar-hover w-full lg:w-[320px] xl:w-[360px] shrink-0 select-none bg-fb-card shadow-fb-card lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] lg:overflow-y-auto p-3 lg:p-2">
+        <h1 className="hidden lg:block px-2 pt-2 pb-3 text-2xl font-bold text-fb-text">
+          Trò chơi
+        </h1>
+
+        {/* Tóm tắt cá nhân */}
+        <div className="lg:mx-2 mb-2 rounded-lg bg-fb-input p-3">
+          <div className="flex items-center gap-3">
+            <AvatarWithFrame user={currentUser} size="md" />
+            <div className="min-w-0">
+              <p className="truncate text-body font-semibold text-fb-text">
+                {currentUser.name}
+              </p>
+              <p className="flex items-center gap-1.5 text-[13px] text-fb-text-2">
+                <Crown className="h-3.5 w-3.5 text-fb-blue" />
+                {myRank?.rank ? `Hạng #${myRank.rank} học kỳ` : 'Chưa có hạng'}
+              </p>
             </div>
           </div>
+          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            <div>
+              <span className="block text-lg font-bold text-fb-blue">
+                {myRank?.total_points ?? 0}
+              </span>
+              <span className="text-xs text-fb-text-2">Điểm</span>
+            </div>
+            <div>
+              <span className="flex items-center justify-center gap-1 text-lg font-bold text-fb-warning">
+                <Flame className="h-4 w-4" />
+                {checkIn?.current_streak ?? 0}
+              </span>
+              <span className="text-xs text-fb-text-2">Ngày liên tiếp</span>
+            </div>
+            <div>
+              <span className="block text-lg font-bold text-fb-text">
+                {badges?.length ?? 0}
+              </span>
+              <span className="text-xs text-fb-text-2">Huy hiệu</span>
+            </div>
+          </div>
+        </div>
 
-          <nav className="space-y-1 rounded-lg bg-fb-card p-2 text-sm font-medium text-fb-text shadow-fb-card">
-            {MENU.map(({ id, label, icon: Icon }) => (
+        <nav
+          aria-label="Mục trò chơi"
+          className="flex lg:flex-col gap-1.5 lg:gap-0.5 overflow-x-auto [scrollbar-width:none]"
+        >
+          {MENU.map(({ id, label, icon: Icon }) => {
+            const isActive = menu === id;
+            return (
               <button
                 key={id}
                 type="button"
                 onClick={() => setMenu(id)}
-                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition ${
-                  menu === id
-                    ? 'bg-fb-blue-soft font-semibold text-fb-blue'
+                aria-current={isActive ? 'page' : undefined}
+                className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 p-1.5 pr-3 lg:p-2 rounded-full lg:rounded-lg text-left transition ${
+                  isActive
+                    ? 'bg-fb-blue-soft lg:bg-fb-hover'
                     : 'hover:bg-fb-hover'
                 }`}
               >
-                <Icon className="h-4 w-4" />
-                {label}
+                <span
+                  className={`w-7 h-7 lg:w-9 lg:h-9 rounded-full flex items-center justify-center shrink-0 ${
+                    isActive
+                      ? 'bg-fb-blue text-white'
+                      : 'bg-fb-btn text-fb-text'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 lg:w-5 lg:h-5" />
+                </span>
+                <span className="lg:flex-1 text-sm lg:text-body font-semibold text-fb-text whitespace-nowrap">
+                  {label}
+                </span>
               </button>
-            ))}
-          </nav>
-        </aside>
+            );
+          })}
+        </nav>
+      </aside>
 
-        <main className="w-full min-w-0 flex-1">
-          {menu === 'CENTER' &&
-            (predictions === null ? (
-              <CardListSkeleton count={3} withAction={false} />
-            ) : (
-              <StudentGameCenter
-                predictions={predictions}
-                onPredicted={loadPredictions}
-                showToast={showToast}
-                onCheckInChanged={setCheckIn}
-                onOpenPropose={() => setActiveTab('propose')}
-                onOpenMyQuestionSets={() => {
-                  setViewingUserId(null);
-                  setActiveTab('bank');
-                }}
-              />
-            ))}
-          {menu === 'LEADERBOARD' && (
-            <LeaderboardPanel
-              onOpenEntry={openEntry}
-              canOpenEntry={canOpenEntry}
-            />
-          )}
-          {menu === 'BADGES' && (
-            <BadgesPanel badges={badges} error={badgesError} />
-          )}
-          {menu === 'HISTORY' && (
-            <PredictionHistory
+      <main className="w-full min-w-0 flex-1 max-w-[1560px] px-3 sm:px-6 lg:px-8 py-4">
+        {menu === 'CENTER' &&
+          (predictions === null ? (
+            <CardListSkeleton count={3} withAction={false} />
+          ) : (
+            <StudentGameCenter
               predictions={predictions}
-              error={predictionsError}
+              onPredicted={loadPredictions}
+              showToast={showToast}
+              onCheckInChanged={setCheckIn}
+              onOpenPropose={() => setActiveTab('propose')}
+              onOpenMyQuestionSets={() => {
+                setViewingUserId(null);
+                setActiveTab('bank');
+              }}
             />
-          )}
-        </main>
-      </div>
+          ))}
+        {menu === 'LEADERBOARD' && (
+          <LeaderboardPanel
+            onOpenEntry={openEntry}
+            canOpenEntry={canOpenEntry}
+          />
+        )}
+        {menu === 'BADGES' && (
+          <BadgesPanel badges={badges} error={badgesError} />
+        )}
+        {menu === 'HISTORY' && (
+          <PredictionHistory
+            predictions={predictions}
+            error={predictionsError}
+          />
+        )}
+      </main>
     </div>
   );
 };

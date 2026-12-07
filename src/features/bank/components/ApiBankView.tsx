@@ -89,15 +89,15 @@ const SubjectItem: React.FC<{
     onClick={onClick}
     aria-current={active ? 'page' : undefined}
     title={label}
-    className={`w-full flex items-center gap-3 px-2 py-1.5 rounded-lg text-left transition-colors cursor-pointer ${active ? 'bg-fb-blue-soft' : 'hover:bg-fb-hover'}`}
+    className={`w-full flex items-center gap-3 p-2 rounded-lg text-left transition-colors cursor-pointer ${active ? 'bg-fb-hover' : 'hover:bg-fb-hover'}`}
   >
     <span
-      className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center ${tone ?? 'bg-fb-blue text-white'}`}
+      className={`w-9 h-9 shrink-0 rounded-full flex items-center justify-center ${active ? 'bg-fb-blue text-white' : (tone ?? 'bg-fb-btn text-fb-text')}`}
     >
-      <Library className="w-4 h-4" aria-hidden="true" />
+      <Library className="w-5 h-5" aria-hidden="true" />
     </span>
     <span
-      className={`flex-1 min-w-0 truncate text-body font-medium ${active ? 'text-fb-blue' : 'text-fb-text'}`}
+      className="flex-1 min-w-0 truncate text-body font-semibold text-fb-text"
     >
       {label}
     </span>
@@ -549,11 +549,11 @@ export const ApiBankView: React.FC = () => {
   );
 
   return (
-    <div className="w-full max-w-[1920px] mx-auto px-2 sm:px-4 lg:px-6 py-4 flex justify-between items-start gap-4 xl:gap-6">
+    <div className="w-full flex items-start">
       {/* CỘT TRÁI: TÌM KIẾM, MÔN HỌC, TIẾN ĐỘ */}
-      <aside className="scrollbar-hover hidden lg:block w-[280px] xl:w-[300px] shrink-0 sticky top-18 max-h-[calc(100vh-5rem)] overflow-y-auto select-none space-y-3">
-        <div className="bg-fb-card rounded-lg shadow-fb-card p-3">
-          <h1 className="px-1 text-2xl font-bold text-fb-text">Ngân hàng đề</h1>
+      <aside className="scrollbar-hover hidden lg:block w-[320px] xl:w-[360px] shrink-0 select-none bg-fb-card shadow-fb-card sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto p-2">
+        <div className="p-2">
+          <h1 className="pb-1 text-2xl font-bold text-fb-text">Ngân hàng đề</h1>
           {searchInput('mt-3')}
           {canPropose && (
             <button
@@ -592,275 +592,278 @@ export const ApiBankView: React.FC = () => {
         </div>
       </aside>
 
-      {/* CỘT GIỮA: DANH SÁCH BỘ CÂU HỎI */}
-      <main className="flex-1 min-w-0 max-w-[960px] mx-auto space-y-3">
-        <div className="bg-fb-card rounded-lg shadow-fb-card">
-          {/* Tiêu đề + sắp xếp */}
-          <div className="flex items-start justify-between gap-3 px-4 pt-4">
-            <div className="min-w-0">
-              <h2 className="text-xl font-bold text-fb-text truncate">
-                {activeLabel}
-              </h2>
-              {sets ? (
-                <p className="text-sm text-fb-text-2">
-                  {visibleSets.length} bộ
-                </p>
-              ) : (
-                <Skeleton className="mt-1.5 h-3 w-56" />
-              )}
+      <div className="flex-1 min-w-0 px-2 sm:px-4 lg:px-6 py-4 flex justify-between items-start gap-4 xl:gap-6">
+
+        {/* CỘT GIỮA: DANH SÁCH BỘ CÂU HỎI */}
+        <main className="flex-1 min-w-0 max-w-[960px] mx-auto space-y-3">
+          <div className="bg-fb-card rounded-lg shadow-fb-card">
+            {/* Tiêu đề + sắp xếp */}
+            <div className="flex items-start justify-between gap-3 px-4 pt-4">
+              <div className="min-w-0">
+                <h2 className="text-xl font-bold text-fb-text truncate">
+                  {activeLabel}
+                </h2>
+                {sets ? (
+                  <p className="text-sm text-fb-text-2">
+                    {visibleSets.length} bộ
+                  </p>
+                ) : (
+                  <Skeleton className="mt-1.5 h-3 w-56" />
+                )}
+              </div>
+              <label className="relative shrink-0">
+                <span className="sr-only">Sắp xếp bộ câu hỏi</span>
+                <ArrowUpDown
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fb-text-2"
+                  aria-hidden="true"
+                />
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortKey)}
+                  className="h-9 appearance-none rounded-md bg-fb-btn pl-9 pr-8 text-sm font-semibold text-fb-text hover:bg-fb-btn-hover cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-fb-blue/40"
+                >
+                  {SORT_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fb-text-2"
+                  aria-hidden="true"
+                />
+              </label>
             </div>
-            <label className="relative shrink-0">
-              <span className="sr-only">Sắp xếp bộ câu hỏi</span>
-              <ArrowUpDown
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fb-text-2"
-                aria-hidden="true"
-              />
+
+            {/* Màn hình nhỏ: tìm kiếm + chọn môn (sidebar bị ẩn) */}
+            <div className="mt-3 flex flex-col gap-2 px-4 sm:flex-row lg:hidden">
+              {searchInput('flex-1')}
               <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as SortKey)}
-                className="h-9 appearance-none rounded-md bg-fb-btn pl-9 pr-8 text-sm font-semibold text-fb-text hover:bg-fb-btn-hover cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-fb-blue/40"
+                aria-label="Chọn môn học"
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                className="h-10 rounded-full bg-fb-input px-4 text-body text-fb-text sm:w-56"
               >
-                {SORT_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
+                <option value={ALL}>Tất cả môn học ({sets?.length ?? 0})</option>
+                {subjectOptions.map((opt) => (
+                  <option key={opt.key} value={opt.key}>
+                    {opt.label} ({opt.count})
                   </option>
                 ))}
               </select>
-              <ChevronDown
-                className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fb-text-2"
-                aria-hidden="true"
-              />
-            </label>
-          </div>
+            </div>
 
-          {/* Màn hình nhỏ: tìm kiếm + chọn môn (sidebar bị ẩn) */}
-          <div className="mt-3 flex flex-col gap-2 px-4 sm:flex-row lg:hidden">
-            {searchInput('flex-1')}
-            <select
-              aria-label="Chọn môn học"
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              className="h-10 rounded-full bg-fb-input px-4 text-body text-fb-text sm:w-56"
+            {/* Tab tiến độ, gạch chân kiểu Facebook */}
+            <div
+              className="mt-3 flex overflow-x-auto border-t border-fb-divider px-2"
+              role="tablist"
+              aria-label="Lọc theo tiến độ"
             >
-              <option value={ALL}>Tất cả môn học ({sets?.length ?? 0})</option>
-              {subjectOptions.map((opt) => (
-                <option key={opt.key} value={opt.key}>
-                  {opt.label} ({opt.count})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Tab tiến độ, gạch chân kiểu Facebook */}
-          <div
-            className="mt-3 flex overflow-x-auto border-t border-fb-divider px-2"
-            role="tablist"
-            aria-label="Lọc theo tiến độ"
-          >
-            {PROGRESS_OPTIONS.map((opt) => {
-              const active = progressFilter === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setProgressFilter(opt.value)}
-                  className={`relative shrink-0 h-12 px-3 sm:px-4 text-body font-semibold transition-colors cursor-pointer ${
-                    active
-                      ? 'text-fb-blue'
-                      : 'text-fb-text-2 hover:text-fb-text'
-                  }`}
-                >
-                  <span className="flex items-center gap-1.5">
-                    {opt.label}
-                    {(!sets || (statsPending && opt.value !== 'ALL')) && (
-                      <Skeleton className="h-5 w-6 rounded-full" />
+              {PROGRESS_OPTIONS.map((opt) => {
+                const active = progressFilter === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setProgressFilter(opt.value)}
+                    className={`relative shrink-0 h-12 px-3 sm:px-4 text-body font-semibold transition-colors cursor-pointer ${
+                      active
+                        ? 'text-fb-blue'
+                        : 'text-fb-text-2 hover:text-fb-text'
+                    }`}
+                  >
+                    <span className="flex items-center gap-1.5">
+                      {opt.label}
+                      {(!sets || (statsPending && opt.value !== 'ALL')) && (
+                        <Skeleton className="h-5 w-6 rounded-full" />
+                      )}
+                      {sets && !(statsPending && opt.value !== 'ALL') && (
+                        <span
+                          className={`min-w-5 rounded-full px-1.5 text-xs leading-5 tabular-nums ${
+                            active
+                              ? 'bg-fb-blue-soft text-fb-blue'
+                              : 'bg-fb-input text-fb-text-2'
+                          }`}
+                        >
+                          {progressCounts[opt.value]}
+                        </span>
+                      )}
+                    </span>
+                    {active && (
+                      <span className="absolute inset-x-2 bottom-0 h-[3px] rounded-t-full bg-fb-blue" />
                     )}
-                    {sets && !(statsPending && opt.value !== 'ALL') && (
-                      <span
-                        className={`min-w-5 rounded-full px-1.5 text-xs leading-5 tabular-nums ${
-                          active
-                            ? 'bg-fb-blue-soft text-fb-blue'
-                            : 'bg-fb-input text-fb-text-2'
-                        }`}
-                      >
-                        {progressCounts[opt.value]}
-                      </span>
-                    )}
-                  </span>
-                  {active && (
-                    <span className="absolute inset-x-2 bottom-0 h-[3px] rounded-t-full bg-fb-blue" />
-                  )}
-                </button>
-              );
-            })}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
 
-        {sets === null && !error && (
-          <CardListSkeleton count={4} label="Đang tải bộ câu hỏi…" />
-        )}
+          {sets === null && !error && (
+            <CardListSkeleton count={4} label="Đang tải bộ câu hỏi…" />
+          )}
 
-        {error && (
-          <div className="bg-fb-card rounded-lg shadow-fb-card p-8 text-center space-y-3">
-            <p role="alert" className="text-body text-fb-danger">
-              {error}
-            </p>
-            <button
-              type="button"
-              onClick={() => void load()}
-              className="h-9 px-4 rounded-md bg-fb-blue hover:bg-fb-blue-hover text-white text-body font-semibold cursor-pointer"
-            >
-              Thử lại
-            </button>
-          </div>
-        )}
-
-        {sets &&
-          visibleSets.map((set) => (
-            <SetCard
-              key={set.sessionId}
-              set={set}
-              stats={stats[set.sessionId]}
-              showSubject={subject === ALL}
-              onPractice={() => {
-                setReviewMode(false);
-                setPracticeId(set.sessionId);
-              }}
-              onReview={() => {
-                setReviewMode(true);
-                setPracticeId(set.sessionId);
-              }}
-            />
-          ))}
-
-        {sets && visibleSets.length === 0 && (
-          <div className="bg-fb-card rounded-lg shadow-fb-card p-8 text-center">
-            <BookOpen
-              className="w-10 h-10 text-fb-text-2 mx-auto"
-              aria-hidden="true"
-            />
-            <p className="mt-2 text-card-title font-semibold text-fb-text">
-              {sets.length === 0
-                ? 'Chưa có bộ câu hỏi nào'
-                : 'Chưa có bộ câu hỏi phù hợp'}
-            </p>
-            <p className="text-body text-fb-text-2">
-              {sets.length === 0
-                ? 'Bộ câu hỏi sẽ xuất hiện ở đây sau khi giảng viên xem xét xong.'
-                : 'Thử đổi từ khoá, môn học hoặc bộ lọc tiến độ.'}
-            </p>
-            {canPropose && (
+          {error && (
+            <div className="bg-fb-card rounded-lg shadow-fb-card p-8 text-center space-y-3">
+              <p role="alert" className="text-body text-fb-danger">
+                {error}
+              </p>
               <button
-                onClick={() => setActiveTab('propose')}
-                className="mt-4 h-9 px-4 rounded-md bg-fb-blue hover:bg-fb-blue-hover text-white text-body font-semibold transition-colors cursor-pointer"
+                type="button"
+                onClick={() => void load()}
+                className="h-9 px-4 rounded-md bg-fb-blue hover:bg-fb-blue-hover text-white text-body font-semibold cursor-pointer"
               >
-                Đề xuất bộ câu hỏi
+                Thử lại
               </button>
-            )}
-          </div>
-        )}
-      </main>
-
-      {/* CỘT PHẢI: TIẾN ĐỘ (VÒNG TRÒN) + LÀM TIẾP / GỢI Ý */}
-      <aside className="scrollbar-hover hidden xl:block w-[280px] shrink-0 sticky top-18 max-h-[calc(100vh-5rem)] overflow-y-auto space-y-3">
-        <section className="bg-fb-card rounded-lg shadow-fb-card p-4">
-          {statsPending || (sets === null && !error) ? (
-            <SkeletonRegion
-              label="Đang tải tiến độ…"
-              className="flex items-center gap-4"
-            >
-              <Skeleton className="h-20 w-20 rounded-full" />
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-3 w-full" />
-                <Skeleton className="h-3 w-2/3" />
-              </div>
-            </SkeletonRegion>
-          ) : (
-            <div className="flex items-center gap-4">
-              <ProgressRing done={myProgress.done} total={myProgress.total} />
-              <dl className="flex-1 space-y-2 text-sm">
-                <MiniStat
-                  icon={
-                    <CheckCircle2
-                      className="h-4 w-4 text-fb-success"
-                      aria-hidden="true"
-                    />
-                  }
-                  label="Đã xong"
-                  value={myProgress.done}
-                />
-                <MiniStat
-                  icon={
-                    <PlayCircle
-                      className="h-4 w-4 text-fb-blue"
-                      aria-hidden="true"
-                    />
-                  }
-                  label="Đang làm"
-                  value={myProgress.inProgress}
-                />
-                <MiniStat
-                  icon={
-                    <Star
-                      className="h-4 w-4 text-fb-warning"
-                      aria-hidden="true"
-                    />
-                  }
-                  label="Đã chấm"
-                  value={myProgress.rated}
-                />
-              </dl>
             </div>
           )}
-        </section>
 
-        {(continueSets.length > 0 || suggestions.length > 0) && (
-          <section className="bg-fb-card rounded-lg shadow-fb-card p-2">
-            <h2 className="px-2 pt-1 pb-1 text-sm font-semibold text-fb-text-2">
-              {continueSets.length > 0 ? 'Làm tiếp' : 'Thử bộ mới'}
-            </h2>
-            {continueSets.length > 0
-              ? continueSets.map((set) => {
-                  const s = liveStats(set.sessionId)!;
-                  return (
+          {sets &&
+            visibleSets.map((set) => (
+              <SetCard
+                key={set.sessionId}
+                set={set}
+                stats={stats[set.sessionId]}
+                showSubject={subject === ALL}
+                onPractice={() => {
+                  setReviewMode(false);
+                  setPracticeId(set.sessionId);
+                }}
+                onReview={() => {
+                  setReviewMode(true);
+                  setPracticeId(set.sessionId);
+                }}
+              />
+            ))}
+
+          {sets && visibleSets.length === 0 && (
+            <div className="bg-fb-card rounded-lg shadow-fb-card p-8 text-center">
+              <BookOpen
+                className="w-10 h-10 text-fb-text-2 mx-auto"
+                aria-hidden="true"
+              />
+              <p className="mt-2 text-card-title font-semibold text-fb-text">
+                {sets.length === 0
+                  ? 'Chưa có bộ câu hỏi nào'
+                  : 'Chưa có bộ câu hỏi phù hợp'}
+              </p>
+              <p className="text-body text-fb-text-2">
+                {sets.length === 0
+                  ? 'Bộ câu hỏi sẽ xuất hiện ở đây sau khi giảng viên xem xét xong.'
+                  : 'Thử đổi từ khoá, môn học hoặc bộ lọc tiến độ.'}
+              </p>
+              {canPropose && (
+                <button
+                  onClick={() => setActiveTab('propose')}
+                  className="mt-4 h-9 px-4 rounded-md bg-fb-blue hover:bg-fb-blue-hover text-white text-body font-semibold transition-colors cursor-pointer"
+                >
+                  Đề xuất bộ câu hỏi
+                </button>
+              )}
+            </div>
+          )}
+        </main>
+
+        {/* CỘT PHẢI: TIẾN ĐỘ (VÒNG TRÒN) + LÀM TIẾP / GỢI Ý */}
+        <aside className="scrollbar-hover hidden xl:block w-[280px] shrink-0 sticky top-18 max-h-[calc(100vh-5rem)] overflow-y-auto space-y-3">
+          <section className="bg-fb-card rounded-lg shadow-fb-card p-4">
+            {statsPending || (sets === null && !error) ? (
+              <SkeletonRegion
+                label="Đang tải tiến độ…"
+                className="flex items-center gap-4"
+              >
+                <Skeleton className="h-20 w-20 rounded-full" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-3 w-full" />
+                  <Skeleton className="h-3 w-2/3" />
+                </div>
+              </SkeletonRegion>
+            ) : (
+              <div className="flex items-center gap-4">
+                <ProgressRing done={myProgress.done} total={myProgress.total} />
+                <dl className="flex-1 space-y-2 text-sm">
+                  <MiniStat
+                    icon={
+                      <CheckCircle2
+                        className="h-4 w-4 text-fb-success"
+                        aria-hidden="true"
+                      />
+                    }
+                    label="Đã xong"
+                    value={myProgress.done}
+                  />
+                  <MiniStat
+                    icon={
+                      <PlayCircle
+                        className="h-4 w-4 text-fb-blue"
+                        aria-hidden="true"
+                      />
+                    }
+                    label="Đang làm"
+                    value={myProgress.inProgress}
+                  />
+                  <MiniStat
+                    icon={
+                      <Star
+                        className="h-4 w-4 text-fb-warning"
+                        aria-hidden="true"
+                      />
+                    }
+                    label="Đã chấm"
+                    value={myProgress.rated}
+                  />
+                </dl>
+              </div>
+            )}
+          </section>
+
+          {(continueSets.length > 0 || suggestions.length > 0) && (
+            <section className="bg-fb-card rounded-lg shadow-fb-card p-2">
+              <h2 className="px-2 pt-1 pb-1 text-sm font-semibold text-fb-text-2">
+                {continueSets.length > 0 ? 'Làm tiếp' : 'Thử bộ mới'}
+              </h2>
+              {continueSets.length > 0
+                ? continueSets.map((set) => {
+                    const s = liveStats(set.sessionId)!;
+                    return (
+                      <SideSetItem
+                        key={set.sessionId}
+                        set={set}
+                        onClick={() => setPracticeId(set.sessionId)}
+                        meta={
+                          <span className="mt-1 flex items-center gap-2 tabular-nums">
+                            <ProgressBar
+                              value={s.answeredCount}
+                              max={s.questionCount}
+                            />
+                            {s.answeredCount}/{s.questionCount}
+                          </span>
+                        }
+                      />
+                    );
+                  })
+                : suggestions.map((set) => (
                     <SideSetItem
                       key={set.sessionId}
                       set={set}
                       onClick={() => setPracticeId(set.sessionId)}
-                      meta={
-                        <span className="mt-1 flex items-center gap-2 tabular-nums">
-                          <ProgressBar
-                            value={s.answeredCount}
-                            max={s.questionCount}
-                          />
-                          {s.answeredCount}/{s.questionCount}
-                        </span>
-                      }
+                      meta={`${liveStats(set.sessionId)?.questionCount ?? 0} câu`}
                     />
-                  );
-                })
-              : suggestions.map((set) => (
-                  <SideSetItem
-                    key={set.sessionId}
-                    set={set}
-                    onClick={() => setPracticeId(set.sessionId)}
-                    meta={`${liveStats(set.sessionId)?.questionCount ?? 0} câu`}
-                  />
-                ))}
-          </section>
-        )}
-      </aside>
+                  ))}
+            </section>
+          )}
+        </aside>
 
-      {practiceId !== null && (
-        <ApiExamRoom
-          sessionId={practiceId}
-          currentUserId={currentUser.id}
-          onClose={closeExamRoom}
-          reviewMode={reviewMode}
-          showToast={showToast}
-        />
-      )}
+        {practiceId !== null && (
+          <ApiExamRoom
+            sessionId={practiceId}
+            currentUserId={currentUser.id}
+            onClose={closeExamRoom}
+            reviewMode={reviewMode}
+            showToast={showToast}
+          />
+        )}
+      </div>
     </div>
   );
 };

@@ -1,20 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  Bot,
-  CheckCircle2,
-  Flag,
-  Gamepad2,
-  Search,
-  Trophy,
-  XCircle,
-} from 'lucide-react';
+import { Bot, CheckCircle2, Flag, Search, Trophy, XCircle } from 'lucide-react';
 import { errorMessage, isApiSession } from '../../../../api';
 import { useApp } from '../../../demo/context/AppContext';
 import { LeaderboardPanel } from '../../../games/components/LeaderboardPanel';
 import { gamesGateway, type ErrorReport } from '../../../games/gamesGateway';
 import {
   GAME_TILES,
-  GameSelectorBar,
   type GameId,
 } from '../../../games/components/GameSelectorBar';
 import { CardListSkeleton } from '../../../../shared/components/Skeleton';
@@ -338,64 +329,114 @@ function GameInfoPanel({ id }: { id: GameId }) {
   );
 }
 
+type HubView = GameId | 'LEADERBOARD';
+
 /**
- * Trò chơi phía giảng viên: cùng hàng 6 ô như sinh viên. Theo Swagger, giảng
- * viên chỉ trực tiếp thẩm định Game 5; các game khác do hệ thống tự chấm.
+ * Trò chơi phía giảng viên. Bố cục giống các trang Bạn bè / Ngân hàng đề:
+ * panel trắng bên trái liệt kê 6 game + bảng xếp hạng, nội dung bên phải.
+ * Theo Swagger, giảng viên chỉ trực tiếp thẩm định Game 5; các game khác do hệ thống tự chấm.
  */
 export const LecturerGameHub: React.FC = () => {
-  const [active, setActive] = useState<GameId>(5);
-  const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [view, setView] = useState<HubView>(5);
+
+  const items: {
+    id: HubView;
+    icon: React.ElementType;
+    title: string;
+    sub: string;
+    tag?: string;
+  }[] = [
+    ...GAME_TILES.map((g) => ({
+      id: g.id as HubView,
+      icon: g.icon,
+      title: g.title,
+      sub: `Game ${g.id} · ${g.id === 5 ? 'Giảng viên thẩm định' : 'Hệ thống tự chấm'}`,
+      tag: g.id === 5 ? 'Cần bạn' : undefined,
+    })),
+    {
+      id: 'LEADERBOARD',
+      icon: Trophy,
+      title: 'Bảng xếp hạng',
+      sub: 'Điểm cống hiến của sinh viên',
+    },
+  ];
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col justify-between gap-3 rounded-lg bg-fb-card p-5 shadow-fb-card sm:flex-row sm:items-center">
-        <div>
-          <h1 className="flex items-center gap-2.5 text-xl font-bold text-fb-text sm:text-2xl">
-            <span className="rounded-lg bg-fb-blue p-2.5 text-white">
-              <Gamepad2 className="h-5 w-5" />
-            </span>
-            Trò chơi học tập
-          </h1>
-          <p className="mt-1 text-sm text-fb-text-2">
-            Chọn một trò chơi để xem. Giảng viên thẩm định báo lỗi câu hỏi ở
-            Game 5; các trò chơi khác do hệ thống tự chấm.
+    <div className="w-full flex flex-col lg:flex-row items-start">
+      <aside className="scrollbar-hover w-full lg:w-[320px] xl:w-[360px] shrink-0 select-none bg-fb-card shadow-fb-card lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] lg:overflow-y-auto p-3 lg:p-2">
+        <div className="hidden lg:block mx-2 pt-2 pb-3 mb-2 border-b border-fb-divider">
+          <h1 className="text-2xl font-bold text-fb-text">Trò chơi</h1>
+          <p className="text-sm text-fb-text-2 mt-1 leading-relaxed">
+            Bạn thẩm định báo lỗi ở Game 5; các trò chơi khác do hệ thống tự
+            chấm.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowLeaderboard((v) => !v)}
-          className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold ${
-            showLeaderboard
-              ? 'bg-fb-blue text-white'
-              : 'border border-fb-divider text-fb-text hover:bg-fb-hover'
-          }`}
-        >
-          <Trophy className="h-4 w-4" /> Bảng xếp hạng
-        </button>
-      </div>
 
-      {showLeaderboard ? (
-        <LeaderboardPanel />
-      ) : (
-        <>
-          <GameSelectorBar
-            active={active}
-            onSelect={setActive}
-            badges={{ 5: 'Giảng viên thẩm định' }}
-          />
-          {active === 5 ? (
-            <div className="space-y-3">
-              <h2 className="flex items-center gap-2 text-lg font-bold text-fb-text">
-                <Flag className="h-5 w-5 text-fb-danger" /> Game 5 · Thẩm định
-                báo lỗi câu hỏi
+        <nav
+          aria-label="Danh sách trò chơi"
+          className="flex lg:flex-col gap-1.5 lg:gap-0.5 overflow-x-auto [scrollbar-width:none]"
+        >
+          {items.map(({ id, icon: Icon, title, sub, tag }) => {
+            const isActive = view === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setView(id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 p-1.5 pr-3 lg:p-2 rounded-full lg:rounded-lg text-left transition ${
+                  isActive
+                    ? 'bg-fb-blue-soft lg:bg-fb-hover'
+                    : 'hover:bg-fb-hover'
+                }`}
+              >
+                <span
+                  className={`w-7 h-7 lg:w-9 lg:h-9 rounded-full flex items-center justify-center shrink-0 ${
+                    isActive
+                      ? 'bg-fb-blue text-white'
+                      : 'bg-fb-btn text-fb-text'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 lg:w-5 lg:h-5" />
+                </span>
+                <span className="lg:flex-1 min-w-0">
+                  <span className="block text-sm lg:text-body font-semibold text-fb-text whitespace-nowrap lg:truncate">
+                    {title}
+                  </span>
+                  <span className="hidden lg:block text-[13px] text-fb-text-2 truncate">
+                    {sub}
+                  </span>
+                </span>
+                {tag && (
+                  <span className="hidden lg:inline-flex shrink-0 rounded-full bg-fb-blue-soft px-2 py-0.5 text-xs font-semibold text-fb-blue">
+                    {tag}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+      </aside>
+
+      <main className="flex-1 min-w-0 w-full max-w-[1200px] px-3 sm:px-6 lg:px-8 py-4 space-y-4">
+        {view === 'LEADERBOARD' ? (
+          <LeaderboardPanel />
+        ) : view === 5 ? (
+          <>
+            <div>
+              <h2 className="flex items-center gap-2 text-xl font-bold text-fb-text">
+                <Flag className="h-5 w-5 text-fb-danger" /> Săn lỗi câu hỏi
               </h2>
-              <ErrorReviewPanel />
+              <p className="text-sm text-fb-text-2 mt-0.5">
+                Game 5 · Thẩm định các báo lỗi sinh viên gửi khi luyện tập
+              </p>
             </div>
-          ) : (
-            <GameInfoPanel id={active} />
-          )}
-        </>
-      )}
+            <ErrorReviewPanel />
+          </>
+        ) : (
+          <GameInfoPanel id={view} />
+        )}
+      </main>
     </div>
   );
 };
