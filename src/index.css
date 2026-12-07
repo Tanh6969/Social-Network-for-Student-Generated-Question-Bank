@@ -14,15 +14,15 @@
   --fb-text: #050505;
   --fb-text-2: #65676B;
   --fb-divider: #CED0D4;
-  --fb-blue: #1877F2;
-  --fb-blue-hover: #166FE5;
-  --fb-blue-soft: #E7F3FF;
+  --fb-blue: #0866FF;
+  --fb-blue-hover: #0759E6;
+  --fb-blue-soft: #EBF3FF;
   --fb-inset: #F7F8FA;
   --fb-text-3: #8A8D91;
   --fb-success: #1A7F37;
   --fb-success-soft: #E6F4EA;
-  --fb-warning: #1877F2;
-  --fb-warning-soft: #E7F3FF;
+  --fb-warning: #0866FF;
+  --fb-warning-soft: #EBF3FF;
   --fb-danger: #D3203B;
   --fb-danger-soft: #FFEBEE;
   --fb-scroll: rgba(0, 0, 0, 0.18);
@@ -59,7 +59,8 @@
 }
 
 @theme inline {
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  /* Cùng font stack với facebook.com: Segoe UI trên Windows, SF trên Mac, Roboto trên Android */
+  --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, Roboto, Helvetica, Arial, sans-serif;
   --color-fb-canvas: var(--fb-canvas);
   --color-fb-card: var(--fb-card);
   --color-fb-hover: var(--fb-hover);
@@ -83,6 +84,8 @@
   --text-body: 15px;
   --text-body--line-height: 1.34;
   --text-card-title: 17px;
+  --text-meta: 13px;
+  --text-meta--line-height: 1.23;
   --shadow-fb-card: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
 

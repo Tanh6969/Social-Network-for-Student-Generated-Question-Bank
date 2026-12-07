@@ -4,7 +4,7 @@ import { useApp } from '../../demo/context/AppContext';
 import { AvatarWithFrame } from '../../../shared/components/AvatarWithFrame';
 
 export function PostComposerCard() {
-  const { currentUser, openPostComposer, setActiveTab } = useApp();
+  const { currentUser, openPostComposer, setActiveTab, role } = useApp();
   const [isAttachmentMenuOpen, setIsAttachmentMenuOpen] = useState(false);
   const attachmentMenuRef = useRef<HTMLDivElement>(null);
 
@@ -96,14 +96,16 @@ export function PostComposerCard() {
           <span>Video học tập</span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('propose')}
-          className="flex items-center justify-center gap-2 flex-1 py-2 hover:bg-fb-hover rounded-lg transition text-fb-blue font-semibold cursor-pointer"
-        >
-          <HelpCircle className="w-4.5 h-4.5 text-fb-blue" />
-          <span>Đề xuất câu hỏi</span>
-        </button>
+        {role !== 'LECTURER' && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('propose')}
+            className="flex items-center justify-center gap-2 flex-1 py-2 hover:bg-fb-hover rounded-lg transition text-fb-blue font-semibold cursor-pointer"
+          >
+            <HelpCircle className="w-4.5 h-4.5 text-fb-blue" />
+            <span>Đề xuất câu hỏi</span>
+          </button>
+        )}
       </div>
     </div>
   );

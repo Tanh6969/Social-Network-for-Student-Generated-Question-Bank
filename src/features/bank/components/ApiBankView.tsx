@@ -349,7 +349,8 @@ const SideSetItem: React.FC<{
  * sao và bình luận từng câu. Không hiển thị trạng thái duyệt.
  */
 export const ApiBankView: React.FC = () => {
-  const { setActiveTab, showToast, currentUser } = useApp();
+  const { setActiveTab, showToast, currentUser, role } = useApp();
+  const canPropose = role !== 'LECTURER';
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -554,13 +555,15 @@ export const ApiBankView: React.FC = () => {
         <div className="bg-fb-card rounded-lg shadow-fb-card p-3">
           <h1 className="px-1 text-2xl font-bold text-fb-text">Ngân hàng đề</h1>
           {searchInput('mt-3')}
-          <button
-            onClick={() => setActiveTab('propose')}
-            className="mt-3 w-full h-10 rounded-md bg-fb-blue hover:bg-fb-blue-hover text-white text-body font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <Plus className="w-5 h-5" aria-hidden="true" />
-            Đề xuất bộ câu hỏi mới
-          </button>
+          {canPropose && (
+            <button
+              onClick={() => setActiveTab('propose')}
+              className="mt-3 w-full h-10 rounded-md bg-fb-blue hover:bg-fb-blue-hover text-white text-body font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Plus className="w-5 h-5" aria-hidden="true" />
+              Đề xuất bộ câu hỏi mới
+            </button>
+          )}
 
           <div className="my-3 border-t border-fb-divider" />
 
@@ -747,12 +750,14 @@ export const ApiBankView: React.FC = () => {
                 ? 'Bộ câu hỏi sẽ xuất hiện ở đây sau khi giảng viên xem xét xong.'
                 : 'Thử đổi từ khoá, môn học hoặc bộ lọc tiến độ.'}
             </p>
-            <button
-              onClick={() => setActiveTab('propose')}
-              className="mt-4 h-9 px-4 rounded-md bg-fb-blue hover:bg-fb-blue-hover text-white text-body font-semibold transition-colors cursor-pointer"
-            >
-              Đề xuất bộ câu hỏi
-            </button>
+            {canPropose && (
+              <button
+                onClick={() => setActiveTab('propose')}
+                className="mt-4 h-9 px-4 rounded-md bg-fb-blue hover:bg-fb-blue-hover text-white text-body font-semibold transition-colors cursor-pointer"
+              >
+                Đề xuất bộ câu hỏi
+              </button>
+            )}
           </div>
         )}
       </main>

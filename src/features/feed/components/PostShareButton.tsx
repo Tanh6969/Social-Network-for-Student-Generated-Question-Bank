@@ -62,13 +62,13 @@ export function PostShareButton({
         aria-haspopup="menu"
         className="flex w-full items-center justify-center gap-2 rounded-lg py-2 transition hover:bg-fb-hover"
       >
-        <Share2 className="h-4 w-4" />
+        <Share2 className="h-5 w-5" />
         <span>Chia sẻ</span>
       </button>
       {menuOpen && (
         <div
           role="menu"
-          className="absolute bottom-full right-0 z-30 mb-1 w-48 rounded-lg border border-fb-divider bg-fb-card p-1 text-xs shadow-lg"
+          className="absolute bottom-full right-0 z-30 mb-1 w-48 rounded-lg border border-fb-divider bg-fb-card p-1 text-[15px] shadow-lg"
         >
           <button
             type="button"

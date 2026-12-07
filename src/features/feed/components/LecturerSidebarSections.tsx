@@ -81,12 +81,12 @@ export const LecturerSidebarSections: React.FC = () => {
       {/* Lớp phụ trách — GET /lecturer/course-classes/my-classes */}
       <div className="pt-3 mt-2 border-t border-fb-divider">
         <div className="flex items-center justify-between px-3 pb-1">
-          <h4 className="text-xs font-semibold text-fb-text-2">Lớp phụ trách</h4>
+          <h4 className="text-[17px] font-semibold text-fb-text-2">Lớp phụ trách</h4>
           <button type="button" onClick={() => setActiveTab('classes')}
-            className="text-xs font-semibold text-fb-blue hover:underline">Quản lý lớp</button>
+            className="text-[15px] text-fb-blue hover:underline">Quản lý lớp</button>
         </div>
         {classesError && (
-          <p role="alert" className="px-3 py-2 text-xs text-fb-danger">
+          <p role="alert" className="px-3 py-2 text-[13px] text-fb-danger">
             {classesError}
           </p>
         )}
@@ -94,7 +94,7 @@ export const LecturerSidebarSections: React.FC = () => {
           <SkeletonRows count={3} label="Đang tải lớp phụ trách…" />
         )}
         {classes?.length === 0 && (
-          <p className="px-3 py-2 text-xs text-fb-text-3">Học kỳ này bạn chưa phụ trách lớp nào.</p>
+          <p className="px-3 py-2 text-[13px] text-fb-text-3">Học kỳ này bạn chưa phụ trách lớp nào.</p>
         )}
         {classes?.map((cls) => (
           <button
@@ -107,7 +107,7 @@ export const LecturerSidebarSections: React.FC = () => {
               className={`w-2 h-2 shrink-0 rounded-full ${SUBJECT_COLORS[(cls.subject_id ?? 0) % SUBJECT_COLORS.length]}`}
             />
             <span className="flex-1 min-w-0 truncate">{cls.subject_name}</span>
-            <span className="shrink-0 tabular-nums text-xs text-fb-text-3">{cls.class_code}</span>
+            <span className="shrink-0 tabular-nums text-[13px] text-fb-text-3">{cls.class_code}</span>
             <ChevronRight className="w-4 h-4 shrink-0 text-fb-text-3 group-hover:text-fb-text-2 transition-colors" />
           </button>
         ))}

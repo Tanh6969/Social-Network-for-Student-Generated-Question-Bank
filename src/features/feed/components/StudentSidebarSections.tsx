@@ -76,10 +76,10 @@ export const StudentSidebarSections: React.FC = () => {
     <>
       {/* Câu hỏi của tôi — GET /sessions/my-submissions */}
       <div className="pt-3 border-t border-fb-divider">
-        <h4 className="px-3 pb-1.5 text-xs font-bold text-fb-text-2">
+        <h4 className="px-3 pb-1.5 text-[17px] font-semibold text-fb-text-2">
           Câu hỏi của tôi
         </h4>
-        <div className="space-y-0.5 text-sm font-medium text-fb-text">
+        <div className="space-y-0.5 text-[15px] font-medium text-fb-text">
           {STATUS_ITEMS.map(({ status, label, icon: Icon, color }) => {
             const count =
               statusCounts === 'loading' ? '…' : (statusCounts?.[status] ?? '–');
@@ -104,12 +104,12 @@ export const StudentSidebarSections: React.FC = () => {
 
       {/* Môn học của tôi — GET /sessions/my-enrolled-subjects */}
       <div className="pt-3 border-t border-fb-divider">
-        <h4 className="px-3 pb-1.5 text-xs font-bold text-fb-text-2">
+        <h4 className="px-3 pb-1.5 text-[17px] font-semibold text-fb-text-2">
           Môn học của tôi
         </h4>
-        <div className="space-y-0.5 text-sm font-medium text-fb-text">
+        <div className="space-y-0.5 text-[15px] font-medium text-fb-text">
           {subjects === null && subjectsFailed && (
-            <p className="px-3 py-2 text-xs text-fb-text-3">
+            <p className="px-3 py-2 text-[13px] text-fb-text-3">
               Không tải được danh sách môn học.
             </p>
           )}
@@ -117,7 +117,7 @@ export const StudentSidebarSections: React.FC = () => {
             <SkeletonRows count={3} label="Đang tải môn học…" />
           )}
           {subjects?.length === 0 && (
-            <p className="px-3 py-2 text-xs text-fb-text-3">
+            <p className="px-3 py-2 text-[13px] text-fb-text-3">
               Bạn chưa tham gia lớp học phần nào.
             </p>
           )}
@@ -133,7 +133,7 @@ export const StudentSidebarSections: React.FC = () => {
               </div>
               <div className="min-w-0">
                 <p className="truncate">{subject.name}</p>
-                <p className="text-xs tabular-nums text-fb-text-2">
+                <p className="text-[13px] tabular-nums text-fb-text-2">
                   {subject.code}
                 </p>
               </div>

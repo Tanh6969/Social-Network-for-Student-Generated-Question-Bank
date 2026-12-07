@@ -71,7 +71,9 @@ const DemoBankView: React.FC = () => {
     setActiveTab,
     setViewingUserId,
     rateQuestion,
+    role,
   } = useApp();
+  const canPropose = role !== 'LECTURER';
 
   // Selected Exam for Drilldown Detail View
   const [selectedExamId, setSelectedExamId] = useState<string | null>(null);
@@ -224,13 +226,15 @@ const DemoBankView: React.FC = () => {
             />
           </div>
 
-          <button
-            onClick={() => setActiveTab('propose')}
-            className="mt-3 w-full h-10 rounded-md bg-fb-blue hover:bg-fb-blue-hover text-white text-body font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <Plus className="w-5 h-5" aria-hidden="true" />
-            Đề xuất bộ đề mới
-          </button>
+          {canPropose && (
+            <button
+              onClick={() => setActiveTab('propose')}
+              className="mt-3 w-full h-10 rounded-md bg-fb-blue hover:bg-fb-blue-hover text-white text-body font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Plus className="w-5 h-5" aria-hidden="true" />
+              Đề xuất bộ đề mới
+            </button>
+          )}
 
           <div className="my-3 border-t border-fb-divider" />
 
@@ -349,12 +353,14 @@ const DemoBankView: React.FC = () => {
                 <p className="text-body text-fb-text-2">
                   Thử đổi từ khoá hoặc chọn môn học khác.
                 </p>
-                <button
-                  onClick={() => setActiveTab('propose')}
-                  className="mt-4 h-9 px-4 rounded-md bg-fb-blue hover:bg-fb-blue-hover text-white text-body font-semibold transition-colors cursor-pointer"
-                >
-                  Đề xuất bộ đề đầu tiên
-                </button>
+                {canPropose && (
+                  <button
+                    onClick={() => setActiveTab('propose')}
+                    className="mt-4 h-9 px-4 rounded-md bg-fb-blue hover:bg-fb-blue-hover text-white text-body font-semibold transition-colors cursor-pointer"
+                  >
+                    Đề xuất bộ đề đầu tiên
+                  </button>
+                )}
               </div>
             )}
           </>

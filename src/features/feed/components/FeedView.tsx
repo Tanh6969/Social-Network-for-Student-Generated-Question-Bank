@@ -129,14 +129,14 @@ export const FeedView: React.FC = () => {
         >
           <AvatarWithFrame user={currentUser} size="md" />
           <div className="min-w-0">
-            <h3 className="font-bold text-sm text-fb-text truncate">
+            <h3 className="font-semibold text-[15px] text-fb-text truncate">
               {currentUser.name}
             </h3>
-            <p className="text-xs text-fb-text-2 truncate">
+            <p className="text-[13px] text-fb-text-2 truncate">
               {currentUser.classOrTitle}
             </p>
             {role !== 'LECTURER' && (
-              <p className="flex items-center gap-1 text-xs font-semibold text-fb-warning truncate">
+              <p className="flex items-center gap-1 text-[13px] font-semibold text-fb-warning truncate">
                 <Trophy className="w-3.5 h-3.5 shrink-0" />
                 {currentUser.points.toLocaleString('vi-VN')} điểm
                 {myRank != null && myRank > 0 && <> · Hạng #{myRank}</>}
@@ -146,7 +146,7 @@ export const FeedView: React.FC = () => {
         </div>
 
         {/* Shortcuts list - Tối giản & đồng bộ màu sắc */}
-        <div className="space-y-0.5 text-sm font-medium text-fb-text">
+        <div className="space-y-0.5 text-[15px] font-medium text-fb-text">
           {role === 'LECTURER' ? (
             // Giảng viên: các trang chức năng đã có trên header, sidebar chỉ hiện dữ liệu cá nhân
             <LecturerSidebarSections />
@@ -240,12 +240,12 @@ export const FeedView: React.FC = () => {
                           setViewingUserId(post.author.id);
                           setActiveTab('profile');
                         }}
-                        className="font-bold text-sm text-fb-text hover:underline cursor-pointer"
+                        className="font-semibold text-[15px] leading-5 text-fb-text hover:underline cursor-pointer"
                       >
                         {post.author.name}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1.5 text-xs text-fb-text-2">
+                    <div className="flex items-center gap-1.5 text-[13px] text-fb-text-2">
                       <span>{formatPostTime(post.createdAt)}</span>
                     </div>
                   </div>
@@ -264,7 +264,7 @@ export const FeedView: React.FC = () => {
                   </button>
 
                   {activeMenuPostId === post.id && (
-                    <div className="absolute right-0 top-8 bg-fb-card shadow-xl border border-fb-divider rounded-lg py-1 w-48 z-30 text-xs">
+                    <div className="absolute right-0 top-8 bg-fb-card shadow-xl border border-fb-divider rounded-lg py-1 w-48 z-30 text-[15px]">
                       {post.author.id === currentUser.id ? (
                         <>
                           <button
@@ -347,14 +347,14 @@ export const FeedView: React.FC = () => {
 
               {/* Stats Bar */}
               {(post.likesCount > 0 || visibleCommentsCount > 0) && (
-                <div className="flex items-center justify-between border-b border-fb-divider px-4 py-2 text-xs text-fb-text-2">
+                <div className="flex items-center justify-between border-b border-fb-divider px-4 py-2.5 text-[15px] text-fb-text-2">
                   <div className="flex items-center gap-1.5">
                     {post.likesCount > 0 && (
                       <>
                         <span className="rounded-full bg-fb-blue p-1 text-white">
-                          <ThumbsUp className="h-2.5 w-2.5" />
+                          <ThumbsUp className="h-2.5 w-2.5 fill-white" />
                         </span>
-                        <span>{post.likesCount} lượt thích</span>
+                        <span>{post.likesCount}</span>
                       </>
                     )}
                   </div>
@@ -371,15 +371,15 @@ export const FeedView: React.FC = () => {
               )}
 
               {/* Action Buttons: Thích | Bình luận | Chia sẻ */}
-              <div className="px-2 py-1 flex items-center justify-between text-xs sm:text-sm font-semibold text-fb-text-2">
+              <div className="px-2 py-1 flex items-center justify-between text-[15px] font-semibold text-fb-text-2">
                 <button
                   onClick={() => toggleLikePost(post.id)}
                   className={`flex-1 py-2 rounded-lg flex items-center justify-center gap-2 hover:bg-fb-hover transition ${
-                    post.isLiked ? 'text-fb-blue font-bold' : ''
+                    post.isLiked ? 'text-fb-blue' : ''
                   }`}
                 >
                   <ThumbsUp
-                    className={`w-4 h-4 ${post.isLiked ? 'fill-blue-600 dark:fill-blue-400' : ''}`}
+                    className={`w-5 h-5 ${post.isLiked ? 'fill-fb-blue' : ''}`}
                   />
                   <span>Thích</span>
                 </button>
@@ -388,7 +388,7 @@ export const FeedView: React.FC = () => {
                   onClick={() => setActivePostDetail(post, true)}
                   className="flex-1 py-2 rounded-lg flex items-center justify-center gap-2 hover:bg-fb-hover transition"
                 >
-                  <MessageCircle className="w-4 h-4" />
+                  <MessageCircle className="w-5 h-5" />
                   <span>Bình luận</span>
                 </button>
 
@@ -425,75 +425,90 @@ export const FeedView: React.FC = () => {
       </main>
 
       {/* ================= CỘT PHẢI (sticky sát lề phải) ================= */}
-      <aside className="scrollbar-hover hidden xl:block w-[300px] xl:w-[320px] 2xl:w-[340px] shrink-0 sticky top-18 h-[calc(100vh-5rem)] overflow-y-auto space-y-4 select-none pl-1">
+      <aside className="scrollbar-hover hidden xl:block w-[300px] xl:w-[320px] 2xl:w-[340px] shrink-0 sticky top-18 h-[calc(100vh-5rem)] overflow-y-auto select-none pl-1 divide-y divide-fb-divider [&>section]:py-3 [&>section:first-child]:pt-0">
+        {/* Kiểu Facebook: các mục nằm thẳng trên nền canvas, ngăn bằng đường kẻ, không bọc thẻ trắng */}
+
         {/* Minigame Widget */}
         {sessionKind === 'api' && apiActiveGame && (
-          <div className="rounded-lg bg-fb-card p-4 shadow-fb-card">
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-fb-text">
-              <Gamepad2 className="h-4 w-4 text-fb-blue" /> Minigame tuần
-            </span>
-            <p className="mt-2 text-xs text-fb-text-2">
-              Thử thách tuần {apiActiveGame.week_number ?? ''} đang diễn ra.
-            </p>
-            <button type="button" onClick={() => setActiveTab('game')}
-              className="mt-3 w-full rounded-lg bg-fb-blue py-2 text-xs font-semibold text-white">
-              Tham gia ngay
+          <section>
+            <h3 className="px-2 pb-2 text-[17px] font-semibold text-fb-text-2">
+              Minigame tuần
+            </h3>
+            <button
+              type="button"
+              onClick={() => setActiveTab('game')}
+              className="w-full flex items-center gap-3 rounded-lg p-2 text-left hover:bg-fb-btn transition"
+            >
+              <span className="w-9 h-9 rounded-full bg-fb-blue-soft text-fb-blue flex items-center justify-center shrink-0">
+                <Gamepad2 className="w-5 h-5" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[15px] font-medium text-fb-text">
+                  Thử thách tuần {apiActiveGame.week_number ?? ''}
+                </span>
+                <span className="block text-[13px] text-fb-text-2">
+                  Đang diễn ra · Tham gia ngay
+                </span>
+              </span>
             </button>
-          </div>
+          </section>
         )}
         {sessionKind === 'demo' && minigames.length > 0 && (
-          <div className="bg-fb-card rounded-lg shadow-fb-card p-4">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-fb-text flex items-center gap-1.5">
-                <Gamepad2 className="w-4 h-4 text-fb-blue" />
+          <section>
+            <div className="flex items-center justify-between px-2 pb-2">
+              <h3 className="text-[17px] font-semibold text-fb-text-2">
                 Minigame tuần
-              </span>
-              <span className="text-xs bg-fb-input text-fb-text-2 px-2 py-0.5 rounded-md font-medium">
+              </h3>
+              <span className="text-[13px] text-fb-text-2">
                 Còn {minigames[0].closesInHours} giờ
               </span>
             </div>
-
-            <h4 className="font-semibold text-xs text-fb-text line-clamp-2 mb-1.5">
-              {minigames[0].title}
-            </h4>
-            <p className="text-xs text-fb-text-2 mb-3">
-              Thưởng ngay +{minigames[0].rewardPoints} điểm cống hiến cho dự
-              đoán chính xác nhất!
-            </p>
-
             <button
+              type="button"
               onClick={() => setActiveTab('game')}
-              className="w-full py-2 bg-fb-blue hover:bg-fb-blue-hover text-white font-medium text-xs rounded-lg shadow-xs transition"
+              className="w-full flex items-start gap-3 rounded-lg p-2 text-left hover:bg-fb-btn transition"
             >
-              {minigames[0].hasUserGuessed
-                ? 'Xem dự đoán của bạn'
-                : 'Tham gia dự đoán ngay'}
+              <span className="w-9 h-9 rounded-full bg-fb-blue-soft text-fb-blue flex items-center justify-center shrink-0">
+                <Gamepad2 className="w-5 h-5" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[15px] font-medium text-fb-text line-clamp-2">
+                  {minigames[0].title}
+                </span>
+                <span className="block text-[13px] text-fb-text-2 mt-0.5">
+                  +{minigames[0].rewardPoints} điểm ·{' '}
+                  <span className="text-fb-blue font-semibold">
+                    {minigames[0].hasUserGuessed
+                      ? 'Xem dự đoán của bạn'
+                      : 'Dự đoán ngay'}
+                  </span>
+                </span>
+              </span>
             </button>
-          </div>
+          </section>
         )}
 
-        {/* Lời mời kết bạn thật */}
-        <div className="bg-fb-card rounded-lg shadow-fb-card p-4">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-fb-text-2">
-              Lời mời kết bạn ({incomingRequests.length})
-            </span>
-            <button
-              onClick={() => setActiveTab('friends')}
-              className="text-xs text-fb-blue hover:underline font-medium"
-            >
-              Xem tất cả
-            </button>
-          </div>
+        {/* Lời mời kết bạn — như Facebook: chỉ hiện khi có lời mời */}
+        {incomingRequests.length > 0 && (
+          <section>
+            <div className="flex items-center justify-between px-2 pb-2">
+              <h3 className="text-[17px] font-semibold text-fb-text-2">
+                Lời mời kết bạn
+              </h3>
+              <button
+                onClick={() => setActiveTab('friends')}
+                className="text-[15px] text-fb-blue hover:underline rounded-md px-1"
+              >
+                Xem tất cả
+              </button>
+            </div>
 
-          {incomingRequests.length === 0 ? (
-            <p className="text-xs text-fb-text-3 py-2">
-              Không có lời mời kết bạn mới.
-            </p>
-          ) : (
-            <div className="space-y-3">
+            <div className="space-y-1">
               {incomingRequests.slice(0, 2).map((req) => (
-                <div key={req.id} className="flex items-center gap-3">
+                <div
+                  key={req.id}
+                  className="flex items-start gap-3 rounded-lg p-2 hover:bg-fb-btn transition"
+                >
                   <img
                     src={req.avatar}
                     alt={req.name}
@@ -501,7 +516,7 @@ export const FeedView: React.FC = () => {
                       setViewingUserId(req.id);
                       setActiveTab('profile');
                     }}
-                    className="w-11 h-11 rounded-full object-cover cursor-pointer"
+                    className="w-14 h-14 rounded-full object-cover cursor-pointer shrink-0"
                   />
                   <div className="flex-1 min-w-0">
                     <p
@@ -509,23 +524,23 @@ export const FeedView: React.FC = () => {
                         setViewingUserId(req.id);
                         setActiveTab('profile');
                       }}
-                      className="font-semibold text-xs text-fb-text truncate hover:underline cursor-pointer"
+                      className="font-semibold text-[15px] text-fb-text truncate hover:underline cursor-pointer"
                     >
                       {req.name}
                     </p>
-                    <p className="text-xs text-fb-text-2">
+                    <p className="text-[13px] text-fb-text-2">
                       {getMutualFriendsCount(req.id)} bạn chung
                     </p>
-                    <div className="flex items-center gap-2 mt-1.5">
+                    <div className="grid grid-cols-2 gap-2 mt-2">
                       <button
                         onClick={() => acceptFriendRequest(req.id)}
-                        className="px-3 py-1 bg-fb-blue hover:bg-fb-blue-hover text-white rounded-md text-xs font-medium"
+                        className="h-9 bg-fb-blue hover:bg-fb-blue-hover text-white rounded-md text-[15px] font-semibold transition"
                       >
                         Xác nhận
                       </button>
                       <button
                         onClick={() => declineFriendRequest(req.id)}
-                        className="px-3 py-1 bg-fb-input hover:bg-fb-btn-hover text-fb-text rounded-md text-xs font-medium"
+                        className="h-9 bg-fb-btn hover:bg-fb-btn-hover text-fb-text rounded-md text-[15px] font-semibold transition"
                       >
                         Xóa
                       </button>
@@ -534,50 +549,64 @@ export const FeedView: React.FC = () => {
                 </div>
               ))}
             </div>
-          )}
-        </div>
+          </section>
+        )}
 
-        {/* Top 3 Bảng xếp hạng tuần */}
+        {/* Top 3 Bảng xếp hạng */}
         {sessionKind === 'api' && apiLeaderboard && (
-          <div className="rounded-lg bg-fb-card p-4 shadow-fb-card">
-            <div className="mb-3 flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-fb-text-2">
-                <Trophy className="h-3.5 w-3.5" /> Top cống hiến học kỳ
-              </span>
-              <button type="button" onClick={() => navigate('/games?subtab=leaderboard')}
-                className="text-xs font-medium text-fb-blue hover:underline">Bảng vàng</button>
+          <section>
+            <div className="flex items-center justify-between px-2 pb-2">
+              <h3 className="text-[17px] font-semibold text-fb-text-2">
+                Top cống hiến học kỳ
+              </h3>
+              <button
+                type="button"
+                onClick={() => navigate('/games?subtab=leaderboard')}
+                className="text-[15px] text-fb-blue hover:underline rounded-md px-1"
+              >
+                Bảng vàng
+              </button>
             </div>
             {(apiLeaderboard.entries ?? []).slice(0, 3).map((entry) => (
-              <button key={entry.user_id} type="button"
-                onClick={() => { if (entry.user_id != null) {
-                  setViewingUserId(String(entry.user_id)); setActiveTab('profile');
-                } }}
-                className="flex w-full items-center gap-2 rounded-lg p-1.5 text-left hover:bg-fb-hover">
-                <span className="w-5 text-xs font-bold text-fb-blue">{entry.rank}</span>
-                <img src={entry.avatar_url || '/default-avatar.svg'} alt=""
-                  className="h-8 w-8 rounded-full object-cover" />
-                <span className="min-w-0 flex-1 truncate text-xs font-medium text-fb-text">
-                  {entry.full_name || `Người dùng #${entry.user_id}`}</span>
-                <span className="text-xs text-fb-text-2">{entry.total_points ?? 0} đ</span>
+              <button
+                key={entry.user_id}
+                type="button"
+                onClick={() => {
+                  if (entry.user_id != null) {
+                    setViewingUserId(String(entry.user_id));
+                    setActiveTab('profile');
+                  }
+                }}
+                className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-fb-btn transition"
+              >
+                <img
+                  src={entry.avatar_url || '/default-avatar.svg'}
+                  alt=""
+                  className="h-9 w-9 rounded-full object-cover shrink-0"
+                />
+                <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-fb-text">
+                  {entry.full_name || `Người dùng #${entry.user_id}`}
+                </span>
+                <span className="text-[13px] text-fb-text-2 tabular-nums">
+                  #{entry.rank} · {entry.total_points ?? 0} đ
+                </span>
               </button>
             ))}
-          </div>
+          </section>
         )}
-        {sessionKind === 'demo' && <div className="bg-fb-card rounded-lg shadow-fb-card p-4">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-fb-text-2 flex items-center gap-1.5">
-              <Trophy className="w-3.5 h-3.5 text-fb-text-3" />
-              Top cống hiến tuần
-            </span>
-            <button
-              onClick={() => navigate('/games?subtab=leaderboard')}
-              className="text-xs text-fb-blue hover:underline font-medium"
-            >
-              Bảng vàng
-            </button>
-          </div>
-
-          <div className="space-y-2">
+        {sessionKind === 'demo' && (
+          <section>
+            <div className="flex items-center justify-between px-2 pb-2">
+              <h3 className="text-[17px] font-semibold text-fb-text-2">
+                Top cống hiến tuần
+              </h3>
+              <button
+                onClick={() => navigate('/games?subtab=leaderboard')}
+                className="text-[15px] text-fb-blue hover:underline rounded-md px-1"
+              >
+                Bảng vàng
+              </button>
+            </div>
             {leaderboard.slice(0, 3).map((lead) => (
               <div
                 key={lead.user.id}
@@ -585,32 +614,19 @@ export const FeedView: React.FC = () => {
                   setViewingUserId(lead.user.id);
                   setActiveTab('profile');
                 }}
-                className="flex items-center justify-between p-1.5 rounded-lg hover:bg-fb-hover cursor-pointer"
+                className="flex items-center gap-3 p-2 rounded-lg hover:bg-fb-btn cursor-pointer transition"
               >
-                <div className="flex items-center gap-2 truncate">
-                  <span
-                    className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
-                      lead.rank === 1
-                        ? 'bg-fb-blue text-white'
-                        : lead.rank === 2
-                          ? 'bg-fb-divider text-fb-text'
-                          : 'bg-fb-btn text-fb-text-2'
-                    }`}
-                  >
-                    {lead.rank}
-                  </span>
-                  <AvatarWithFrame user={lead.user} size="sm" />
-                  <span className="font-medium text-xs text-fb-text truncate">
-                    {lead.user.name}
-                  </span>
-                </div>
-                <span className="text-xs font-semibold text-fb-text-2 shrink-0">
-                  {lead.score} đ
+                <AvatarWithFrame user={lead.user} size="sm" />
+                <span className="min-w-0 flex-1 font-medium text-[15px] text-fb-text truncate">
+                  {lead.user.name}
+                </span>
+                <span className="text-[13px] text-fb-text-2 shrink-0 tabular-nums">
+                  #{lead.rank} · {lead.score} đ
                 </span>
               </div>
             ))}
-          </div>
-        </div>}
+          </section>
+        )}
       </aside>
     </div>
   );

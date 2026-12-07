@@ -210,6 +210,7 @@ export const Navbar: React.FC = () => {
       } else if (dto.post?.post_id != null) {
         const pid = dto.post.post_id;
         const snippet = (dto.post.content || 'Bài viết chia sẻ')
+          .replace(/\*\*|`/g, '')
           .replace(/\s+/g, ' ')
           .trim();
         pushItem({
@@ -517,17 +518,17 @@ export const Navbar: React.FC = () => {
     <header className="fixed top-0 left-0 right-0 z-[100] h-14 bg-fb-card border-b border-fb-divider px-4 flex items-center justify-between shadow-xs select-none">
       {/* LEFT: Logo & Search */}
       <div className="flex items-center gap-4 flex-1 basis-0 min-w-0">
-        <div
+        <button
+          type="button"
           onClick={() => handleTabClick('feed')}
-          className="flex items-center gap-2 cursor-pointer group"
+          aria-label="UniSocial — về Bảng tin"
+          title="UniSocial"
+          className="w-10 h-10 shrink-0 rounded-full bg-fb-blue hover:bg-fb-blue-hover flex items-center justify-center text-white cursor-pointer transition"
         >
-          <div className="w-10 h-10 shrink-0 rounded-xl bg-fb-blue flex items-center justify-center text-white">
-            <span className="font-bold text-xl tracking-tighter">U</span>
-          </div>
-          <span className="hidden sm:inline font-bold text-lg text-fb-text tracking-tight">
-            Uni<span className="text-fb-blue">Social</span>
+          <span className="font-extrabold text-[26px] leading-none -mt-0.5">
+            U
           </span>
-        </div>
+        </button>
 
         {/* Search bar with dropdown */}
         <div ref={searchContainerRef} className="relative flex-1 max-w-[260px]">
@@ -739,19 +740,6 @@ export const Navbar: React.FC = () => {
               <Database className={`w-6 h-6 ${activeTab === 'exams' ? 'stroke-[2.5]' : ''}`} />
             </button>
 
-            {/* Đề xuất câu hỏi */}
-            <button
-              onClick={() => handleTabClick('propose')}
-              className={`relative flex items-center justify-center flex-1 transition-colors ${
-                activeTab === 'propose'
-                  ? 'h-full text-fb-blue border-b-[3px] border-fb-blue'
-                  : 'h-12 my-1 rounded-lg text-fb-text-2 hover:bg-fb-hover'
-              }`}
-              title="Đề xuất phiên câu hỏi thi (Sessions)"
-            >
-              <FilePlus className={`w-6 h-6 ${activeTab === 'propose' ? 'stroke-[2.5]' : ''}`} />
-            </button>
-
             {/* Ngân hàng đề chung & Làm thử */}
             <button
               onClick={() => handleTabClick('bank')}
@@ -886,18 +874,6 @@ export const Navbar: React.FC = () => {
                       <Database className="w-5 h-5 text-fb-blue mb-1" />
                       <span className="font-semibold block text-fb-blue">Quản lý đề thi</span>
                       <span className="text-xs text-fb-text-2">Tạo & xuất dữ liệu</span>
-                    </button>
-
-                    <button
-                      onClick={() => {
-                        handleTabClick('propose');
-                        setIsGridMenuOpen(false);
-                      }}
-                      className="p-2.5 rounded-lg bg-fb-input hover:bg-fb-success-soft text-left transition"
-                    >
-                      <FilePlus className="w-5 h-5 text-fb-success mb-1" />
-                      <span className="font-semibold block text-fb-text">Đề xuất câu hỏi</span>
-                      <span className="text-xs text-fb-text-2">Biên soạn & duyệt</span>
                     </button>
 
                     <button

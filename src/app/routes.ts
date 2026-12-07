@@ -55,5 +55,8 @@ export function postLoginDestination(search: string): string {
 
 export function canAccessTab(role: Role, tab: MainTab): boolean {
   const lecturerOnlyTabs: MainTab[] = ['review', 'lecturer-bank', 'exams', 'classes'];
-  return role === 'LECTURER' || !lecturerOnlyTabs.includes(tab);
+  // Đề xuất bộ câu hỏi là việc của sinh viên; giảng viên chỉ chọn câu vào ngân hàng đề.
+  const studentOnlyTabs: MainTab[] = ['propose'];
+  if (role === 'LECTURER') return !studentOnlyTabs.includes(tab);
+  return !lecturerOnlyTabs.includes(tab);
 }
