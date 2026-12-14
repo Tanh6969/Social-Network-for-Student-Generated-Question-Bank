@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Clock,
   Layers,
-  RotateCcw,
   Search,
   Filter,
   ArrowUpDown,
@@ -34,22 +33,20 @@ import {
 } from './ReviewBasketBar';
 import { RejectReasonModal } from './RejectReasonModal';
 
-type ReviewSidebarTab = 'PENDING' | 'REVIEWING' | 'HISTORY';
+type ReviewSidebarTab = 'PENDING' | 'REVIEWING';
 
 export const ReviewDashboardView: React.FC = () => {
   const { showToast } = useApp();
   const queryClient = useQueryClient();
 
-  // Active sidebar tab (exactly 3 tabs as required)
+  // Active sidebar tab
   const [activeTab, setActiveTabSidebar] = useState<ReviewSidebarTab>('PENDING');
 
   // Currently selected session to inspect / review in detail
   const [selectedSession, setSelectedSession] = useState<PendingSessionItemDto | null>(null);
 
-  // Phiên PENDING/REVIEWING (GET /sessions/pending, đọc hết các trang) + lịch sử nếu có
+  // Phiên PENDING/REVIEWING từ endpoint reviewable
   const [rawSessions, setRawSessions] = useState<PendingSessionItemDto[]>([]);
-  // Completed sessions in current review workflow (for history view)
-  const [completedSessions, setCompletedSessions] = useState<PendingSessionItemDto[]>([]);
 
   // Danh mục môn học cho bộ lọc (GET /subjects)
   const [subjects, setSubjects] = useState<SubjectResponse[]>([]);
@@ -135,7 +132,6 @@ export const ReviewDashboardView: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>('ALL');
   const [sortBy, setSortBy] = useState<'NEWEST' | 'OLDEST'>('NEWEST');
-  const [historyResultFilter, setHistoryResultFilter] = useState<'ALL' | 'RESOLVED' | 'REJECTED'>('ALL');
 
   // Client-side pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -146,11 +142,8 @@ export const ReviewDashboardView: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [pending, history] = await Promise.all([
-        proposalGateway.getPendingSessions(),
-        proposalGateway.getReviewHistory(),
-      ]);
-      setRawSessions([...pending, ...history]);
+      const pending = await proposalGateway.getPendingSessions();
+      setRawSessions(pending);
       void invalidateReviewableSessions(queryClient);
     } catch (err: unknown) {
       const msg = errorMessage(err, 'Không thể tải danh sách bộ câu hỏi cần xem xét.');
@@ -180,7 +173,7 @@ export const ReviewDashboardView: React.FC = () => {
   // Reset page when tab, filters or itemsPerPage change
   useEffect(() => {
     setCurrentPage(1);
-  }, [activeTab, searchQuery, selectedSubjectId, sortBy, historyResultFilter, itemsPerPage]);
+  }, [activeTab, searchQuery, selectedSubjectId, sortBy, itemsPerPage]);
 
   // Separate sessions strictly by normalized status
   const pendingSessions = useMemo(
@@ -193,50 +186,22 @@ export const ReviewDashboardView: React.FC = () => {
     [rawSessions]
   );
 
-  const resolvedSessions = useMemo(
-    () => rawSessions.filter((s) => normalizedSessionStatus(s.status) === 'RESOLVED'),
-    [rawSessions]
-  );
-
-  // All completed sessions for History tab (both from initial rawSessions and newly completed in-session)
-  const allHistorySessions = useMemo(() => {
-    const combined = [...completedSessions];
-    resolvedSessions.forEach((r) => {
-      if (!combined.some((c) => c.session_id === r.session_id)) {
-        combined.push(r);
-      }
-    });
-    return combined;
-  }, [completedSessions, resolvedSessions]);
-
   // Callback when a session is completed in the detail view
   const handleSessionCompleted = (sessionId: number) => {
-    // Find the session that was completed
-    const finished = rawSessions.find((s) => s.session_id === sessionId);
-    if (finished) {
-      const resolvedSession: PendingSessionItemDto = {
-        ...finished,
-        status: 'RESOLVED',
-      };
-      setCompletedSessions((prev) => [resolvedSession, ...prev.filter((s) => s.session_id !== sessionId)]);
-    }
-
     // Remove from rawSessions; câu của bộ này không còn chờ nên gỡ khỏi giỏ
     setRawSessions((prev) => prev.filter((s) => s.session_id !== sessionId));
     setBasket((prev) => prev.filter((i) => i.session_id !== sessionId));
     setSelectedSession(null);
     void invalidateReviewableSessions(queryClient);
-    showToast('Bộ câu hỏi đã chuyển sang mục "Đã xem xét xong".', 'info');
+    showToast('Đã hoàn tất xem xét bộ câu hỏi.', 'success');
   };
 
   // Determine current dataset based on active tab
   const currentTabSessions = useMemo(() => {
-    if (activeTab === 'PENDING') return pendingSessions;
-    if (activeTab === 'REVIEWING') return reviewingSessions;
-    return allHistorySessions;
-  }, [activeTab, pendingSessions, reviewingSessions, allHistorySessions]);
+    return activeTab === 'PENDING' ? pendingSessions : reviewingSessions;
+  }, [activeTab, pendingSessions, reviewingSessions]);
 
-  // Apply search, subject filter, sort, history status filter
+  // Apply search, subject filter, sort
   const filteredSessions = useMemo(() => {
     let result = [...currentTabSessions];
 
@@ -260,11 +225,6 @@ export const ReviewDashboardView: React.FC = () => {
       });
     }
 
-    // Filter in history view
-    if (activeTab === 'HISTORY' && historyResultFilter !== 'ALL') {
-      result = result.filter((s) => s.status === historyResultFilter);
-    }
-
     // Sort by created_at
     result.sort((a, b) => {
       const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;
@@ -273,7 +233,7 @@ export const ReviewDashboardView: React.FC = () => {
     });
 
     return result;
-  }, [currentTabSessions, searchQuery, selectedSubjectId, historyResultFilter, sortBy, activeTab]);
+  }, [currentTabSessions, searchQuery, selectedSubjectId, sortBy]);
 
   // Pagination calculation
   const totalItems = filteredSessions.length;
@@ -313,7 +273,7 @@ export const ReviewDashboardView: React.FC = () => {
       {/* Main Container: Left Sidebar + Right Content Area */}
       <div className="flex flex-col lg:flex-row gap-4 items-start">
         {/* =========================================================================
-            LEFT SIDEBAR (3 mục: Chờ xem xét, Đang xem xét, Đã xem xét xong)
+            LEFT SIDEBAR (Chờ xem xét, Đang xem xét)
             ========================================================================= */}
         <aside className="scrollbar-hover w-full lg:w-64 xl:w-72 shrink-0 bg-fb-card rounded-lg shadow-fb-card p-3 sm:p-4 flex flex-col gap-2 lg:sticky lg:top-18 lg:h-[calc(100vh-5.5rem)] lg:overflow-y-auto">
           <div className="hidden lg:block pb-2 mb-2 border-b border-fb-divider">
@@ -378,32 +338,6 @@ export const ReviewDashboardView: React.FC = () => {
               </span>
             </button>
 
-            {/* 3. Lịch sử kiểm duyệt */}
-            <button
-              onClick={() => {
-                setActiveTabSidebar('HISTORY');
-                setSelectedSession(null);
-              }}
-              className={`flex-1 lg:flex-initial flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition cursor-pointer whitespace-nowrap ${
-                activeTab === 'HISTORY'
-                  ? 'bg-fb-blue text-white shadow-xs'
-                  : 'text-fb-text hover:bg-fb-hover'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <RotateCcw className={`w-4 h-4 ${activeTab === 'HISTORY' ? 'text-white' : 'text-fb-success'}`} />
-                <span>Đã xem xét xong</span>
-              </div>
-              <span
-                className={`min-w-6 px-2 py-0.5 rounded-full text-center text-xs font-bold tabular-nums ${
-                  activeTab === 'HISTORY'
-                    ? 'bg-white/20 text-white'
-                    : 'bg-fb-success-soft text-fb-success'
-                }`}
-              >
-                {allHistorySessions.length}
-              </span>
-            </button>
           </div>
 
           {/* Helpful Note Box for Lecturer */}
@@ -443,7 +377,6 @@ export const ReviewDashboardView: React.FC = () => {
               }}
               onSessionCompleted={handleSessionCompleted}
               showToast={showToast}
-              readOnly={activeTab === 'HISTORY'}
               basketIds={basketIds}
               onToggleBasket={toggleBasketItem}
               onAddToBasket={addBasketItems}
@@ -563,16 +496,12 @@ export const ReviewDashboardView: React.FC = () => {
                   <h3 className="font-bold text-base leading-6 min-h-6 text-fb-text">
                     {activeTab === 'PENDING'
                       ? 'Không có bộ câu hỏi nào đang chờ xem xét'
-                      : activeTab === 'REVIEWING'
-                      ? 'Không có bộ câu hỏi nào đang được xem xét'
-                      : 'Chưa có bộ câu hỏi nào đã xem xét xong'}
+                      : 'Không có bộ câu hỏi nào đang được xem xét'}
                   </h3>
                   <p className="text-sm leading-5 min-h-10 max-w-md mx-auto text-fb-text-2">
                     {activeTab === 'PENDING'
                       ? 'Tất cả các đề xuất câu hỏi từ sinh viên đã được tiếp nhận và xử lý đầy đủ.'
-                      : activeTab === 'REVIEWING'
-                      ? 'Khi sinh viên đăng bộ câu hỏi mới, bộ đó sẽ xuất hiện ở đây.'
-                      : 'Các phiên sau khi giảng viên chốt hoàn tất sẽ được lưu trữ tại đây.'}
+                      : 'Khi sinh viên đăng bộ câu hỏi mới, bộ đó sẽ xuất hiện ở đây.'}
                   </p>
                 </div>
               )}
@@ -643,17 +572,9 @@ export const ReviewDashboardView: React.FC = () => {
                         </span>
                         <button
                           onClick={() => handleStartReview(session)}
-                          className={`shrink-0 h-9 px-3.5 rounded-md text-sm font-semibold transition flex items-center gap-1 cursor-pointer ${
-                            activeTab === 'HISTORY'
-                              ? 'bg-fb-btn hover:bg-fb-btn-hover text-fb-text'
-                              : 'bg-fb-blue hover:bg-fb-blue-hover text-white'
-                          }`}
+                          className="shrink-0 h-9 px-3.5 rounded-md bg-fb-blue hover:bg-fb-blue-hover text-white text-sm font-semibold transition flex items-center gap-1 cursor-pointer"
                         >
-                          {activeTab === 'PENDING'
-                            ? 'Xem xét'
-                            : activeTab === 'REVIEWING'
-                              ? 'Tiếp tục'
-                              : 'Xem chi tiết'}
+                          {activeTab === 'PENDING' ? 'Xem xét' : 'Tiếp tục'}
                           <ChevronRight className="w-4 h-4" aria-hidden="true" />
                         </button>
                       </div>

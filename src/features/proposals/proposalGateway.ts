@@ -211,14 +211,6 @@ export const proposalGateway = {
     });
   },
 
-  /**
-   * Lịch sử phiên đã duyệt. Swagger chưa có endpoint này nên phiên thật trả
-   * danh sách rỗng (màn hình chỉ giữ các phiên vừa chốt trong lần mở hiện tại).
-   */
-  async getReviewHistory(): Promise<PendingSessionItemDto[]> {
-    return isApiSession() ? [] : demoProposalStore.listResolvedSessions();
-  },
-
   /** Số phiên chờ duyệt cho huy hiệu trên thanh điều hướng; null nếu không biết. */
   countPendingSessions(): number | null {
     return isApiSession() ? null : demoProposalStore.countPendingSessions();

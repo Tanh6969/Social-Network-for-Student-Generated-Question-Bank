@@ -588,14 +588,6 @@ export const demoProposalStore = {
     return { items: page.map(toPendingItem), pagination };
   },
 
-  /** Chỉ có ở demo: Swagger chưa có endpoint lịch sử phiên đã duyệt. */
-  listResolvedSessions(): PendingSessionItemDto[] {
-    return loadDemoSessions()
-      .filter((s) => s.status === 'RESOLVED')
-      .sort(newestFirst)
-      .map(toPendingItem);
-  },
-
   countPendingSessions(): number {
     return loadDemoSessions().filter((s) => s.status === 'PENDING').length;
   },
