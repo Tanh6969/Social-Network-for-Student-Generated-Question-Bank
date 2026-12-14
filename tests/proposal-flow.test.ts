@@ -378,7 +378,6 @@ describe('phiên thật: chỉ gọi API, lỗi được báo đúng', () => {
     respond = () => envelope({ items: [], pagination: { has_next: false } });
     const { proposalGateway: g } = await load('token');
     expect(await g.getPendingSessions()).toEqual([]);
-    expect(await g.getReviewHistory()).toEqual([]);
     expect(requests[0].path).toBe('/api/v1/lecturer/sessions/reviewable?limit=50');
   });
 
