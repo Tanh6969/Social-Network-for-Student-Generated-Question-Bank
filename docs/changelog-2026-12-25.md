@@ -2,7 +2,7 @@
 
 Tổng hợp mọi thay đổi giao diện (FE) trong ngày. Backend giữ nguyên; mọi tính năng chỉ dùng API đã có trong Swagger.
 
-**Trạng thái kiểm tra:** `npx tsc --noEmit` sạch · eslint sạch (chỉ còn cảnh báo cũ) · `npm test` 30 file / 186 test đều qua.
+**Trạng thái kiểm tra:** `npx tsc --noEmit` sạch · eslint sạch (chỉ còn cảnh báo cũ) · `npm test` 30 file / 190 test đều qua.
 **Chưa kiểm tra trên trình duyệt** — cần test tay theo mục [Cần test lại](#cần-test-lại).
 
 ---
@@ -88,6 +88,12 @@ Kiểm tra trực tiếp bằng tài khoản `giangvientest01` (user_id 252), ch
 - Trang kết quả tìm kiếm khi dùng API thật (`ApiSearchResultsView.tsx`): ngoài kết quả server, bổ sung thêm những người đã có trên máy (bạn bè, người từng nhắn tin…) khớp theo cách trên, không trùng với kết quả server.
 - Test: 13 test, gồm đúng 4 ví dụ trong ghi chú test.
 - **Đã kiểm tra trên server thật** (`GET /search?query=…&type=USER`): "Tien Thanh Nguyen", "nguyen tien thanh", "Tiến Thành", "Thành Tiến" đều trả **Nguyễn Tiến Thành** ở vị trí đầu. Riêng một từ ngắn không dấu như "do" thì server trả 0 kết quả ("đỗ" thì có) — báo backend nếu cần.
+- **Xếp hạng gợi ý trên thanh tìm kiếm** (`rankPeople` trong `searchText.ts`): gõ mỗi "thanh" thì server trả 14 người và xếp thầy Nguyễn Tiến Thành thứ 11, trong khi ô gợi ý chỉ hiện 5 người. Nay FE lấy 20 người rồi xếp lại, hiện tối đa 6:
+  1. Khớp nhiều từ hơn lên trước ("tien thanh" → Tiến Thành đứng đầu).
+  2. Cùng mức thì người quen lên trước: bạn bè (+3), đã nhắn tin (+2), giảng viên khi người tìm là sinh viên (+1).
+  3. Gõ có dấu thì người đúng dấu lên trước ("thành" xếp Thành trên Thanh).
+  4. Còn lại giữ thứ tự server.
+  Trang "Tìm tất cả kết quả" vẫn theo thứ tự của server.
 
 ---
 

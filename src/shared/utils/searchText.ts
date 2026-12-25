@@ -32,3 +32,34 @@ export function matchesSearch(
   const haystack = foldVietnamese(fields.filter(Boolean).join(' \u0001 '));
   return tokens.every((t) => haystack.includes(t));
 }
+
+export interface PersonCandidate {
+  id: string;
+  name: string;
+  /** Mức "quen biết" do nơi gọi tính: bạn bè, đã nhắn tin… (càng cao càng lên đầu). */
+  boost?: number;
+}
+
+/**
+ * Xếp người theo kiểu Facebook: khớp nhiều từ hơn trước; cùng mức thì người quen
+ * (boost) trước; gõ có dấu thì người khớp đúng dấu được ưu tiên; còn lại giữ thứ tự
+ * đầu vào (thứ tự server trả về).
+ */
+export function rankPeople<T extends PersonCandidate>(query: string, people: T[]): T[] {
+  const tokens = searchTokens(query);
+  const rawTokens = query
+    .toLowerCase()
+    .split(/\s+/u)
+    .filter(Boolean);
+  const score = (p: T) => {
+    const words = foldVietnamese(p.name).split(/\s+/u);
+    const rawWords = p.name.toLowerCase().split(/\s+/u);
+    const wordHits = tokens.filter((t) => words.some((w) => w.startsWith(t))).length;
+    const exactAccent = rawTokens.filter((t) => rawWords.includes(t)).length;
+    return wordHits * 100 + (p.boost ?? 0) * 10 + exactAccent;
+  };
+  return people
+    .map((p, i) => ({ p, i, s: score(p) }))
+    .sort((a, b) => b.s - a.s || a.i - b.i)
+    .map((x) => x.p);
+}

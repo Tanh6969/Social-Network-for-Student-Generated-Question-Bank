@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { matchesSearch } from '../utils/searchText';
+import { matchesSearch, rankPeople } from '../utils/searchText';
 import { useNavigate } from 'react-router';
 import { useApp } from '../../features/demo/context/AppContext';
 import { AvatarWithFrame } from './AvatarWithFrame';
@@ -127,7 +127,7 @@ export const Navbar: React.FC = () => {
     const timer = window.setTimeout(() => {
       Promise.allSettled([
         searchApi.search({ query: trimmedSearchQuery, type: 'ALL', limit: 8 }),
-        searchApi.search({ query: trimmedSearchQuery, type: 'USER', limit: 5 }),
+        searchApi.search({ query: trimmedSearchQuery, type: 'USER', limit: 20 }),
       ])
         .then(([allRes, userRes]) => {
           if (cancelled) return;
@@ -162,6 +162,24 @@ export const Navbar: React.FC = () => {
       results.push(item);
     };
 
+    // Người: gom từ server + người đã biết, rồi xếp lại (người quen lên đầu).
+    const chattedIds = new Set(
+      conversations.filter((c) => c.type !== 'GROUP').map((c) => c.partner.id),
+    );
+    const people: (SearchSuggestionItem & { name: string; boost: number })[] = [];
+    const pushPerson = (
+      uid: string,
+      isLecturer: boolean,
+      item: SearchSuggestionItem,
+    ) => {
+      if (people.some((p) => p.id === item.id)) return;
+      const boost =
+        (friendStatuses[uid] === 'FRIEND' ? 3 : 0) +
+        (chattedIds.has(uid) ? 2 : 0) +
+        (role === 'STUDENT' && isLecturer ? 1 : 0);
+      people.push({ ...item, name: item.title, boost });
+    };
+
     // 1. Kết quả trực tiếp từ API tìm kiếm (USER, SUBJECT, SESSION, POST, QUESTION)
     for (const dto of apiSuggestionItems) {
       if (dto.user?.user_id != null) {
@@ -175,7 +193,7 @@ export const Navbar: React.FC = () => {
           dto.user.school_faculty ||
           dto.user.student_lecturer_code ||
           'UniSocial';
-        pushItem({
+        pushPerson(uid, dto.user.role === 'LECTURER', {
           id: `user-${uid}`,
           kind: 'USER',
           title: dto.user.full_name || `Người dùng #${uid}`,
@@ -275,7 +293,7 @@ export const Navbar: React.FC = () => {
           (u.followersCount > 0
             ? `${u.followersCount} người theo dõi`
             : 'UniSocial');
-        pushItem({
+        pushPerson(u.id, u.role === 'LECTURER', {
           id: `user-${u.id}`,
           kind: 'USER',
           title: u.name,
@@ -289,6 +307,12 @@ export const Navbar: React.FC = () => {
         });
       }
     }
+
+    // Tối đa 6 người, xếp lại rồi đặt lên đầu danh sách gợi ý.
+    const rankedPeople = rankPeople(trimmedSearchQuery, people)
+      .slice(0, 6)
+      .map(({ name, boost, ...item }) => item);
+    results.splice(0, 0, ...rankedPeople);
 
     // 3. Gợi ý Nhóm chat (GROUP conversations)
     for (const conv of conversations) {
@@ -385,8 +409,9 @@ export const Navbar: React.FC = () => {
       }
     }
 
-    return results;
+    return results.slice(0, 9);
   }, [
+    role,
     trimmedSearchQuery,
     apiSuggestionItems,
     allUsers,
