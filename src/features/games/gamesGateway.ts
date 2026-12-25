@@ -14,23 +14,61 @@ import type {
   LeaderboardParams,
   LeaderboardResponse,
   UserBadgeResponseDto,
+  ErrorReportCounts,
+  ErrorReportDetail,
+  ErrorReportListParams,
+  ErrorReportPage,
+  ErrorReportStatus,
 } from '../../api/games';
-import type { QuestionOption } from '../../api';
 import { collectAllPages } from '../proposals/proposalGateway';
 import { demoGameStore, type DemoErrorReport } from './demoGameStore';
 
-/** Một báo lỗi câu hỏi (Game 5) cần giảng viên thẩm định. */
-export interface ErrorReport {
-  question_id: number;
-  rating_user_id: number;
-  reporter_name: string;
-  comment?: string;
-  created_at?: string;
-  content?: string;
-  options?: QuestionOption[];
-  explanation?: string;
-  /** Chỉ biết ở demo; Swagger không trả trạng thái đã thẩm định. */
-  review?: DemoErrorReport['review'];
+// ── Game 5 ở phiên demo: dựng cùng định dạng Swagger từ dữ liệu mẫu ──────────
+const demoKey = (r: DemoErrorReport) => `${r.question_id}:${r.rating_user_id}`;
+const demoStatus = (r: DemoErrorReport): ErrorReportStatus =>
+  !r.review ? 'PENDING' : r.review.is_confirmed ? 'CONFIRMED' : 'REJECTED';
+
+function demoErrorReportPage(params: ErrorReportListParams): ErrorReportPage {
+  const status = params.status ?? 'PENDING';
+  const q = params.q?.trim().toLowerCase() ?? '';
+  const groups = new Map<number, DemoErrorReport[]>();
+  for (const r of demoGameStore.listErrorReports()) {
+    if (demoStatus(r) !== status) continue;
+    if (q && !r.content.toLowerCase().includes(q)) continue;
+    groups.set(r.question_id, [...(groups.get(r.question_id) ?? []), r]);
+  }
+  return {
+    has_more: false,
+    items: [...groups.values()].map((rs) => ({
+      question_id: rs[0].question_id,
+      content: rs[0].content,
+      report_count: rs.length,
+      last_activity: rs[0].created_at,
+      confirmed_error: rs.some((r) => r.review?.is_confirmed),
+    })),
+  };
+}
+
+function demoErrorReportDetail(questionId: number): ErrorReportDetail {
+  const rs = demoGameStore
+    .listErrorReports()
+    .filter((r) => r.question_id === questionId);
+  const first = rs[0];
+  if (!first) throw new ApiError('Không tìm thấy câu hỏi bị báo lỗi.', 404);
+  return {
+    question_id: questionId,
+    content: first.content,
+    options: first.options,
+    explanation: first.explanation,
+    confirmed_error: rs.some((r) => r.review?.is_confirmed),
+    reports: rs.map((r) => ({
+      report_key: demoKey(r),
+      description: r.comment,
+      created_at: r.created_at,
+      status: demoStatus(r),
+      review_note: r.review?.notes,
+    })),
+  };
 }
 
 const NO_DATA_CODE = '9994';
@@ -123,25 +161,51 @@ export const gamesGateway = {
       : demoGameStore.getMyBadges();
   },
 
-  /**
-   * Báo lỗi cần thẩm định. Backend đã tách báo lỗi khỏi đánh giá
-   * (PUT /questions/{id}/report) và chưa có endpoint liệt kê báo lỗi, nên phiên
-   * thật chưa lấy được danh sách. Phiên demo trả dữ liệu mô phỏng.
-   */
-  async getErrorReports(questionId?: number): Promise<ErrorReport[]> {
-    if (isApiSession()) return [];
-    const all = demoGameStore.listErrorReports();
-    return questionId ? all.filter((r) => r.question_id === questionId) : all;
+  // ── Game 5 · Thợ săn lỗi (giảng viên / quản trị viên xét duyệt) ───────────
+
+  async listErrorReports(
+    params: ErrorReportListParams,
+  ): Promise<ErrorReportPage> {
+    return isApiSession()
+      ? gamesApi.listErrorReports(params)
+      : demoErrorReportPage(params);
   },
 
-  async reviewError(
+  async getErrorReportCounts(): Promise<ErrorReportCounts> {
+    if (isApiSession()) return gamesApi.getErrorReportCounts();
+    const all = demoGameStore.listErrorReports().map(demoStatus);
+    return {
+      pending: all.filter((s) => s === 'PENDING').length,
+      confirmed: all.filter((s) => s === 'CONFIRMED').length,
+      rejected: all.filter((s) => s === 'REJECTED').length,
+    };
+  },
+
+  async getErrorReportDetail(questionId: number): Promise<ErrorReportDetail> {
+    return isApiSession()
+      ? gamesApi.getErrorReportDetail(questionId)
+      : demoErrorReportDetail(questionId);
+  },
+
+  async reviewErrorReport(
     questionId: number,
-    ratingUserId: number,
-    isConfirmed: boolean,
+    reportKey: string,
+    confirmed: boolean,
     notes?: string,
   ): Promise<string | undefined> {
-    return isApiSession()
-      ? gamesApi.reviewError(questionId, ratingUserId, isConfirmed, notes)
-      : demoGameStore.reviewError(questionId, ratingUserId, isConfirmed, notes);
+    if (isApiSession())
+      return gamesApi.reviewErrorReport(
+        questionId,
+        reportKey,
+        confirmed,
+        notes,
+      );
+    const ratingUserId = Number(reportKey.split(':')[1]);
+    return demoGameStore.reviewError(
+      questionId,
+      ratingUserId,
+      confirmed,
+      notes,
+    );
   },
 };

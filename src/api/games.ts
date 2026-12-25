@@ -15,6 +15,23 @@ export type Game1ClassDto = Schemas['MyCourseClassPredictionDto'];
 export type UserBadgeResponseDto = Schemas['UserBadgeResponseDto'];
 export type LeaderboardPeriod = 'SEMESTER' | 'SUBJECT';
 
+/** Game 5 · Thợ săn lỗi */
+export type ErrorReportGroup = Schemas['Group'];
+export type ErrorReportPage = Schemas['PageGroup'];
+export type ErrorReportCounts = Schemas['Game5Counts'];
+export type ErrorReportDetail = Schemas['Game5Detail'];
+export type ErrorReportTicket = Schemas['Report'];
+export type MyErrorReport = Schemas['Submission'];
+export type MyErrorReportPage = Schemas['PageSubmission'];
+export type ErrorReportStatus = NonNullable<ErrorReportTicket['status']>;
+
+export interface ErrorReportListParams {
+  status?: ErrorReportStatus;
+  class_id?: number;
+  q?: string;
+  page?: number;
+}
+
 export interface LeaderboardParams {
   period?: LeaderboardPeriod;
   subject_id?: number;
@@ -120,24 +137,55 @@ export const gamesApi = {
     return expectEnvelope(result).data;
   },
 
-  /**
-   * POST /questions/{questionId}/ratings/{ratingUserId}/review-error (Game 5).
-   * Lưu ý: Swagger đặt tên trường là `is_comfirmed` (sai chính tả) — phải giữ nguyên.
-   */
-  async reviewError(
+  /** GET /games/error-reports — câu hỏi bị báo lỗi, gom theo câu (Game 5, người xét duyệt). */
+  async listErrorReports(
+    params: ErrorReportListParams = {},
+  ): Promise<ErrorReportPage> {
+    const result = await api.GET('/games/error-reports', {
+      params: { query: { ...params, q: params.q?.trim() || undefined } },
+    });
+    return expectEnvelope(result).data ?? { items: [], has_more: false };
+  },
+
+  /** GET /games/error-reports/counts — số phiếu theo trạng thái. */
+  async getErrorReportCounts(): Promise<ErrorReportCounts> {
+    return (
+      expectEnvelope(await api.GET('/games/error-reports/counts')).data ?? {}
+    );
+  },
+
+  /** GET /games/error-reports/{questionId} — nội dung câu hỏi + các phiếu. */
+  async getErrorReportDetail(questionId: number): Promise<ErrorReportDetail> {
+    const result = await api.GET('/games/error-reports/{questionId}', {
+      params: { path: { questionId } },
+    });
+    return expectEnvelope(result).data ?? {};
+  },
+
+  /** POST /games/error-reports/{questionId}/review — xử lý một phiếu theo report_key. */
+  async reviewErrorReport(
     questionId: number,
-    ratingUserId: number,
-    isConfirmed: boolean,
+    reportKey: string,
+    confirmed: boolean,
     notes?: string,
   ): Promise<string | undefined> {
-    const result = await api.POST(
-      '/questions/{questionId}/ratings/{ratingUserId}/review-error',
-      {
-        params: { path: { questionId, ratingUserId } },
-        body: { is_comfirmed: isConfirmed, notes: notes?.trim() || undefined },
+    const result = await api.POST('/games/error-reports/{questionId}/review', {
+      params: { path: { questionId } },
+      body: {
+        report_key: reportKey,
+        confirmed,
+        notes: notes?.trim() || undefined,
       },
-    );
+    });
     return expectEnvelope(result).data;
+  },
+
+  /** GET /games/error-reports/mine — báo lỗi của chính người dùng (không lộ kết quả). */
+  async getMyErrorReports(page = 0): Promise<MyErrorReportPage> {
+    const result = await api.GET('/games/error-reports/mine', {
+      params: { query: { page } },
+    });
+    return expectEnvelope(result).data ?? { items: [], has_more: false };
   },
 
   /** GET /badges/me */

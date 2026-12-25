@@ -29,6 +29,13 @@ export const notificationsApi = {
       readAt: data?.read_at,
     };
   },
+  /** GET /notifications/{id} — chi tiết thông báo tổng kết, trừ điểm hoặc kiểm duyệt. */
+  async getDetail(id: number): Promise<NotificationDto | null> {
+    const result = await api.GET('/notifications/{id}', {
+      params: { path: { id } },
+    });
+    return expectEnvelope(result).data ?? null;
+  },
   async markAllRead(): Promise<void> {
     expectEnvelope(await api.POST('/notifications/read-all'));
   },

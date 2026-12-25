@@ -71,6 +71,7 @@ import {
   memberFromDto,
   messageFromDto,
   messageFromWs,
+  dedupeDirectConversations,
 } from '../../messenger/apiChat';
 import {
   buildMediaItems,
@@ -80,7 +81,9 @@ import {
   initialApiFeedCursor,
   type ApiFeedCursor,
   postFromApi,
+  mergeCommentContext,
 } from '../../feed/apiPosts';
+import { notificationMetaFromApi } from '../../notifications/notificationActions';
 import {
   mockCurrentUserStudent,
   mockCurrentUserLecturer,
@@ -207,6 +210,10 @@ interface AppContextType {
   /** Phiên thật: tải bình luận của bài khi mở chi tiết (demo: không làm gì). */
   loadPostComments: (postId: string) => void;
   openPostById: (postId: number) => Promise<void>;
+  /** Mở bài viết chứa bình luận (GET /comments/{id}/context) và làm nổi bật bình luận đó. */
+  openCommentById: (commentId: number, fallbackPostId?: number) => Promise<void>;
+  /** Bình luận đang được làm nổi bật trong khung chi tiết bài viết. */
+  highlightCommentId: string | null;
   deletePost: (postId: string) => void;
   addLecturerNote: (postId: string, note: string) => Promise<boolean>;
   friendStatuses: Record<string, FriendStatus>;
@@ -565,8 +572,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
   );
   const [activePostMediaIndex, setActivePostMediaIndex] = useState(0);
   const [activePostCommentFocus, setActivePostCommentFocus] = useState(false);
+  const [highlightCommentId, setHighlightCommentId] = useState<string | null>(null);
   const setActivePostDetail = (post: Post | null, focusComment = false) => {
     setActivePostMediaIndex(0);
+    setHighlightCommentId(null);
     setActivePostCommentFocus(Boolean(post && focusComment));
     setActivePostDetailId(post?.id ?? null);
     if (
@@ -675,6 +684,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     actor: dto.actor?.user_id != null ? basicUser(dto.actor) : undefined,
     targetId: dto.target?.target_id != null ? String(dto.target.target_id) : undefined,
     targetType: dto.target?.type,
+    apiType: dto.type,
+    meta: notificationMetaFromApi(dto.metadata),
   });
   useEffect(() => {
     if (sessionKind !== 'api') {
@@ -1380,7 +1391,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     ),
   ];
 
-  const conversations = getConversationsForAccount(
+  const conversations = dedupeDirectConversations(getConversationsForAccount(
     mergedConversationRecords,
     rawCurrentUser.id,
   )
@@ -1423,7 +1434,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
         return true;
       }
       return false;
-    });
+    }));
 
   const getFriendsOfUser = (userId: string): User[] => {
     if (userId === currentUser.id) return friendsList;
@@ -2748,6 +2759,36 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     }
   };
 
+  const openCommentById = async (commentId: number, fallbackPostId?: number) => {
+    if (sessionKind !== 'api') return;
+    try {
+      const context = await postsApi
+        .getCommentContext(commentId)
+        .catch(() => [] as Awaited<ReturnType<typeof postsApi.getCommentContext>>);
+      const anchor = context.find((c) => c.comment_id === commentId) ?? context[0];
+      const postId =
+        anchor?.target_type === 'POST' && anchor.target_id != null
+          ? anchor.target_id
+          : fallbackPostId;
+      if (!postId) {
+        showToast('Bình luận này không nằm trong một bài viết có thể mở.', 'info');
+        return;
+      }
+      const dto = await postsApi.getPost(postId);
+      if (!dto) throw new Error('Bài viết không tồn tại hoặc bạn không có quyền xem.');
+      const base = postFromApi(dto, currentUser);
+      const loaded = base.apiTarget
+        ? await loadApiPostComments(base.apiTarget, currentUser)
+        : [];
+      const post = { ...base, comments: mergeCommentContext(loaded, context, currentUser) };
+      setPosts((previous) => [post, ...previous.filter((item) => item.id !== post.id)]);
+      setActivePostDetail(post);
+      setHighlightCommentId(String(commentId));
+    } catch (error: unknown) {
+      showToast(errorMessage(error, 'Không mở được bình luận.'), 'error');
+    }
+  };
+
   const ownComment = (postId: string, commentId: string) => {
     const post = posts.find((item) => item.id === postId);
     const comment = post?.comments?.flatMap((item) => [item, ...(item.replies ?? [])])
@@ -3612,6 +3653,39 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
   }, [friendStatuses]);
 
   const probedHiddenPartnerIdsRef = useRef<Set<string>>(new Set());
+  /** conversationId → người kia của hội thoại DIRECT, lấy từ GET /conversations/{id}/members. */
+  const directPartnerByConvRef = useRef(new Map<string, User>());
+  /** Danh sách hội thoại không trả ID người kia → hỏi /members (chỉ đọc), có cache. */
+  const resolveDirectPartners = async (
+    items: { conversation_id?: number; type?: string }[],
+    userId: string,
+  ) => {
+    const todo = items.filter(
+      (d) =>
+        d.type !== 'GROUP' &&
+        d.conversation_id != null &&
+        !directPartnerByConvRef.current.has(String(d.conversation_id)),
+    );
+    const found: User[] = [];
+    await Promise.allSettled(
+      todo.map(async (d) => {
+        const members = await chatApi.getGroupMembers(d.conversation_id!);
+        const other = members.find(
+          (m) => m.user_id != null && String(m.user_id) !== userId,
+        );
+        if (other?.user_id == null) return;
+        const user = apiUsersRef.current[String(other.user_id)] ?? basicUser(other);
+        directPartnerByConvRef.current.set(String(d.conversation_id), user);
+        found.push(user);
+      }),
+    );
+    if (found.length) rememberApiUsers(found);
+  };
+  /** Chưa biết hết người kia của các hội thoại DIRECT thì chưa được dò/tạo hội thoại mới. */
+  const hasUnresolvedDirectPartner = () =>
+    conversationRecordsRef.current.some(
+      (c) => c.type !== 'GROUP' && c.partner.id.startsWith('conv_partner_'),
+    );
   const loadedMessagesByConvRef = useRef<Map<string, MessageItem[]>>(new Map());
   const activeDockIdsRef = useRef<string[]>(activeDockIds);
   useEffect(() => {
@@ -3706,6 +3780,23 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
   ): Promise<Set<number>> => {
     const res = await chatApi.getConversations({ limit: 50 });
     const items = res?.items ?? [];
+    await resolveDirectPartners(items, userId);
+    const withPartner = (conv: Conversation): Conversation => {
+      const known = directPartnerByConvRef.current.get(conv.id);
+      if (!known || conv.type === 'GROUP') return conv;
+      return {
+        ...conv,
+        partner: {
+          ...known,
+          name: conv.partner.name || known.name,
+          avatar:
+            conv.partner.avatar && conv.partner.avatar !== '/default-avatar.svg'
+              ? conv.partner.avatar
+              : known.avatar,
+        },
+        participantIds: [userId, known.id],
+      };
+    };
     const mappedConvs = items.map((dto) =>
       conversationFromDto(dto, userId, apiUsersRef.current),
     );
@@ -3720,11 +3811,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
       const fromServer = items.map((dto) => {
         const convId = String(dto.conversation_id);
         const existing = byId.get(convId);
-        const base = conversationFromDto(
-          dto,
-          userId,
-          apiUsersRef.current,
-          existing,
+        const base = withPartner(
+          conversationFromDto(dto, userId, apiUsersRef.current, existing),
         );
         const cachedMsgs = loadedMessagesByConvRef.current.get(convId) ?? [];
         const mergedMsgs = mergeMessageLists(
@@ -3810,7 +3898,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
         Number.isInteger(Number(u.id)) &&
         Number(u.id) > 0 &&
         friendStatusesRef.current[u.id] === 'FRIEND' &&
-        !existingPartnerIds.has(u.id),
+        !existingPartnerIds.has(u.id) &&
+        !probedHiddenPartnerIdsRef.current.has(u.id) &&
+        !hasUnresolvedDirectPartner(),
     );
 
     await Promise.allSettled(
@@ -3932,8 +4022,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
             });
           const qIdx = hiddenPartnerQueue.findIndex((u) => u.id === uid);
           if (qIdx >= 0) hiddenPartnerQueue.splice(qIdx, 1);
-        } else if (hiddenPartnerQueue.length > 0) {
-          partner = hiddenPartnerQueue.shift()!;
         } else {
           // Bỏ qua các hội thoại trống không có tin nhắn nếu đối phương không phải bạn bè
           if (mappedMessages.length === 0) {
@@ -4186,6 +4274,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     chatSourceRef.current = 'api';
     let cancelled = false;
     loadedMessagesByConvRef.current.clear();
+    directPartnerByConvRef.current.clear();
     const cachedConvs = readCachedConversations(apiFeedUserId);
     for (const conv of cachedConvs) {
       if (conv.messages?.length > 0) {
@@ -4384,6 +4473,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     .join(',');
   useEffect(() => {
     if (!apiFeedUserId || !friendIdsKey) return;
+    // Chưa biết người kia của mọi hội thoại thì dễ tưởng "chưa có" rồi tạo trùng.
+    if (hasUnresolvedDirectPartner()) return;
     const unprobedFriends = Object.values(apiUsers).filter(
       (u) =>
         u.id !== apiFeedUserId &&
@@ -4450,20 +4541,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
           ) {
             setConversationRecords((prev) => {
               if (prev.some((c) => c.partner.id === u.id)) return prev;
-              const placeholderIdx = prev.findIndex(
-                (c) =>
-                  c.type !== 'GROUP' &&
-                  c.partner.id.startsWith('conv_partner_'),
-              );
-              if (placeholderIdx >= 0) {
-                const updated = [...prev];
-                updated[placeholderIdx] = {
-                  ...updated[placeholderIdx],
-                  partner: u,
-                  participantIds: [apiFeedUserId, u.id],
-                };
-                return updated;
-              }
+              // Không gán bừa người này vào một hội thoại chưa rõ người kia.
               return [
                 ...prev,
                 {
@@ -4565,16 +4643,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
   const openChatDock = (partnerUserId: string) => {
     if (partnerUserId === currentUser.id) return;
     if (sessionKind === 'api') {
-      const targetUserName = findRawUserById(partnerUserId)
-        .name.trim()
-        .toLowerCase();
+      // Chỉ khớp theo ID người dùng. Không đoán theo tên: nhiều tài khoản trùng
+      // tên (vd. tài khoản test) khiến mở nhầm cuộc trò chuyện của người khác.
+      // Trường hợp chưa biết ID đối phương, POST /conversations/direct trả về
+      // đúng cuộc trò chuyện đã có.
       const existing = conversations.find(
-        (c) =>
-          c.type !== 'GROUP' &&
-          (c.partner.id === partnerUserId ||
-            (c.partner.id.startsWith('conv_partner_') &&
-              Boolean(targetUserName) &&
-              c.partner.name.trim().toLowerCase() === targetUserName)),
+        (c) => c.type !== 'GROUP' && c.partner.id === partnerUserId,
       );
       if (existing) {
         markConversationRead(existing.id);
@@ -4586,12 +4660,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
         return;
       }
       const numericTargetId = Number(partnerUserId);
-      if (!Number.isInteger(numericTargetId) || numericTargetId <= 0) return;
+      if (!Number.isInteger(numericTargetId) || numericTargetId <= 0) {
+        showToast('Không xác định được người nhận để mở cuộc trò chuyện.', 'error');
+        return;
+      }
 
       const openFromDetail = (
         detail: Awaited<ReturnType<typeof chatApi.createDirectConversation>>,
       ) => {
-        if (!detail || detail.conversation_id == null) return;
+        if (!detail || detail.conversation_id == null) {
+          showToast('Máy chủ không trả về cuộc trò chuyện. Vui lòng thử lại.', 'error');
+          return;
+        }
         const convIdStr = String(detail.conversation_id);
         void chatApi
           .unhideConversation(detail.conversation_id)
@@ -4649,10 +4729,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
             await restoreAllHiddenConversations();
             const targetPartner = findRawUserById(partnerUserId);
             const matchedAfterRestore = conversationRecordsRef.current.find(
-              (c) =>
-                c.type !== 'GROUP' &&
-                (c.partner.id === partnerUserId ||
-                  c.partner.id.startsWith('conv_partner_')),
+              (c) => c.type !== 'GROUP' && c.partner.id === partnerUserId,
             );
             if (matchedAfterRestore) {
               const boundConvId = matchedAfterRestore.id;
@@ -5548,6 +5625,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
         deleteComment,
         loadPostComments,
         openPostById,
+        openCommentById,
+        highlightCommentId,
         deletePost,
         addLecturerNote,
         friendStatuses,

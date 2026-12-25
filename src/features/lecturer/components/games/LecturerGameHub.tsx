@@ -1,14 +1,12 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Bot, CheckCircle2, Flag, Search, Trophy, XCircle } from 'lucide-react';
-import { errorMessage, isApiSession } from '../../../../api';
-import { useApp } from '../../../demo/context/AppContext';
+import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { Bot, Flag, Trophy } from 'lucide-react';
 import { LeaderboardPanel } from '../../../games/components/LeaderboardPanel';
-import { gamesGateway, type ErrorReport } from '../../../games/gamesGateway';
+import { ErrorReviewPanel } from './ErrorReviewPanel';
 import {
   GAME_TILES,
   type GameId,
 } from '../../../games/components/GameSelectorBar';
-import { CardListSkeleton } from '../../../../shared/components/Skeleton';
 
 /** Vai trò của giảng viên trong từng trò chơi, đúng theo những gì Swagger cung cấp. */
 const GAME_GUIDE = [
@@ -40,7 +38,7 @@ const GAME_GUIDE = [
     game: 'Game 5',
     name: 'Báo lỗi câu hỏi',
     play: 'Sinh viên báo lỗi khi luyện tập',
-    score: 'Giảng viên thẩm định ở tab “Thẩm định báo lỗi”',
+    score: 'Giảng viên xác nhận hoặc bác bỏ từng phiếu ở mục Game 5',
   },
   {
     game: 'Game 6',
@@ -49,256 +47,6 @@ const GAME_GUIDE = [
     score: 'Hệ thống đối chiếu với nguồn gốc tác giả đã khai báo',
   },
 ];
-
-function ReportCard({
-  report,
-  onReviewed,
-}: {
-  report: ErrorReport;
-  onReviewed: (
-    report: ErrorReport,
-    confirmed: boolean,
-    notes: string,
-  ) => Promise<void>;
-}) {
-  const [notes, setNotes] = useState('');
-  const [busy, setBusy] = useState(false);
-  const decide = async (confirmed: boolean) => {
-    setBusy(true);
-    try {
-      await onReviewed(report, confirmed, notes);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <article className="space-y-3 rounded-lg bg-fb-card p-4 shadow-fb-card">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-fb-text-2">
-        <span>
-          Câu hỏi{' '}
-          <b className="tabular-nums text-fb-text">#{report.question_id}</b> ·
-          báo bởi <b className="text-fb-text">{report.reporter_name}</b>
-          {report.created_at &&
-            ` · ${new Date(report.created_at).toLocaleString('vi-VN')}`}
-        </span>
-        {report.review && (
-          <span
-            className={`flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${
-              report.review.is_confirmed
-                ? 'bg-fb-success-soft text-fb-success'
-                : 'bg-fb-input text-fb-text-2'
-            }`}
-          >
-            {report.review.is_confirmed ? (
-              <CheckCircle2 className="h-3.5 w-3.5" />
-            ) : (
-              <XCircle className="h-3.5 w-3.5" />
-            )}
-            {report.review.is_confirmed ? 'Đã xác nhận có lỗi' : 'Đã bác bỏ'}
-          </span>
-        )}
-      </div>
-      {report.content && (
-        <div className="space-y-2">
-          <p className="whitespace-pre-wrap text-sm font-medium text-fb-text">
-            {report.content}
-          </p>
-          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-            {report.options?.map((o) => (
-              <span
-                key={o.key}
-                className={`rounded-md border px-2.5 py-1.5 text-sm ${
-                  o.is_correct
-                    ? 'border-fb-success bg-fb-success-soft font-semibold text-fb-success'
-                    : 'border-fb-divider text-fb-text'
-                }`}
-              >
-                {o.key}. {o.text}
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-      <p className="flex items-start gap-2 rounded-lg bg-fb-danger-soft p-3 text-sm text-fb-danger">
-        <Flag className="mt-0.5 h-4 w-4 shrink-0" />
-        {report.comment || 'Sinh viên không ghi mô tả lỗi.'}
-      </p>
-      {!report.review && (
-        <div className="space-y-2">
-          <textarea
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            rows={2}
-            placeholder="Ghi chú thẩm định (không bắt buộc)"
-            className="w-full rounded-lg border border-fb-divider bg-fb-input px-3 py-2 text-sm text-fb-text"
-          />
-          <div className="flex flex-wrap justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => void decide(false)}
-              disabled={busy}
-              className="rounded-lg border border-fb-divider px-3 py-1.5 text-sm font-semibold text-fb-text hover:bg-fb-hover disabled:opacity-50"
-            >
-              Bác bỏ báo lỗi
-            </button>
-            <button
-              type="button"
-              onClick={() => void decide(true)}
-              disabled={busy}
-              className="rounded-lg bg-fb-danger px-3 py-1.5 text-sm font-semibold text-white hover:bg-fb-danger/90 disabled:opacity-50"
-            >
-              Xác nhận câu hỏi có lỗi
-            </button>
-          </div>
-          <p className="text-xs text-fb-text-3">
-            Xác nhận lỗi: người báo được cộng điểm, tác giả bị trừ điểm (theo hệ
-            thống).
-          </p>
-        </div>
-      )}
-    </article>
-  );
-}
-
-function ErrorReviewPanel() {
-  const { showToast } = useApp();
-  const apiMode = isApiSession();
-  const [reports, setReports] = useState<ErrorReport[] | null>(
-    apiMode ? [] : null,
-  );
-  const [questionIdInput, setQuestionIdInput] = useState('');
-  const [searched, setSearched] = useState(false);
-  const [reviewed, setReviewed] = useState<
-    Record<string, ErrorReport['review']>
-  >({});
-
-  const load = useCallback(
-    async (questionId?: number) => {
-      setReports(null);
-      try {
-        setReports(await gamesGateway.getErrorReports(questionId));
-      } catch (err: unknown) {
-        setReports([]);
-        showToast(errorMessage(err, 'Không tải được báo lỗi.'), 'error');
-      }
-    },
-    [showToast],
-  );
-
-  useEffect(() => {
-    if (!apiMode) void load();
-  }, [apiMode, load]);
-
-  const search = () => {
-    const id = Number(questionIdInput);
-    if (!Number.isInteger(id) || id <= 0) {
-      showToast('Nhập ID câu hỏi là số nguyên dương.', 'warning');
-      return;
-    }
-    setSearched(true);
-    void load(id);
-  };
-
-  const onReviewed = async (
-    report: ErrorReport,
-    confirmed: boolean,
-    notes: string,
-  ) => {
-    try {
-      const message = await gamesGateway.reviewError(
-        report.question_id,
-        report.rating_user_id,
-        confirmed,
-        notes,
-      );
-      setReviewed((prev) => ({
-        ...prev,
-        [`${report.question_id}:${report.rating_user_id}`]: {
-          is_confirmed: confirmed,
-          notes,
-        },
-      }));
-      showToast(
-        message ||
-          (confirmed ? 'Đã xác nhận câu hỏi có lỗi.' : 'Đã bác bỏ báo lỗi.'),
-        'success',
-      );
-    } catch (err: unknown) {
-      showToast(
-        errorMessage(err, 'Không gửi được kết quả thẩm định.'),
-        'error',
-      );
-    }
-  };
-
-  const shown = (reports ?? []).map((r) => ({
-    ...r,
-    review: reviewed[`${r.question_id}:${r.rating_user_id}`] ?? r.review,
-  }));
-  const pending = shown.filter((r) => !r.review);
-  const done = shown.filter((r) => r.review);
-
-  return (
-    <div className="space-y-4">
-      {apiMode && (
-        <div className="space-y-2 rounded-lg bg-fb-card p-4 shadow-fb-card">
-          <p className="text-sm text-fb-text-2">
-            Hệ thống chưa có API liệt kê toàn bộ báo lỗi. Nhập ID câu hỏi (ví dụ
-            từ thông báo hoặc file xuất ngân hàng) để xem các báo lỗi của câu
-            đó.
-          </p>
-          <div className="flex gap-2">
-            <input
-              value={questionIdInput}
-              onChange={(e) => setQuestionIdInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && search()}
-              placeholder="ID câu hỏi"
-              inputMode="numeric"
-              className="w-40 rounded-lg border border-fb-divider bg-fb-input px-3 py-1.5 text-sm text-fb-text"
-            />
-            <button
-              type="button"
-              onClick={search}
-              className="flex items-center gap-1.5 rounded-lg bg-fb-blue px-3 py-1.5 text-sm font-semibold text-white"
-            >
-              <Search className="h-4 w-4" /> Tra cứu
-            </button>
-          </div>
-        </div>
-      )}
-      {reports === null && (
-        <CardListSkeleton count={2} label="Đang tải báo lỗi…" />
-      )}
-      {reports !== null && pending.length === 0 && (!apiMode || searched) && (
-        <p className="rounded-lg bg-fb-card p-8 text-center text-sm text-fb-text-2 shadow-fb-card">
-          Không có báo lỗi nào cần thẩm định.
-        </p>
-      )}
-      {pending.map((r) => (
-        <ReportCard
-          key={`${r.question_id}:${r.rating_user_id}`}
-          report={r}
-          onReviewed={onReviewed}
-        />
-      ))}
-      {done.length > 0 && (
-        <>
-          <h3 className="pt-2 text-sm font-bold text-fb-text-2">
-            Đã thẩm định
-          </h3>
-          {done.map((r) => (
-            <ReportCard
-              key={`${r.question_id}:${r.rating_user_id}`}
-              report={r}
-              onReviewed={onReviewed}
-            />
-          ))}
-        </>
-      )}
-    </div>
-  );
-}
 
 /** Trò chơi không cần giảng viên thao tác: hiện cách chơi và cách hệ thống chấm. */
 function GameInfoPanel({ id }: { id: GameId }) {
@@ -337,7 +85,16 @@ type HubView = GameId | 'LEADERBOARD';
  * Theo Swagger, giảng viên chỉ trực tiếp thẩm định Game 5; các game khác do hệ thống tự chấm.
  */
 export const LecturerGameHub: React.FC = () => {
-  const [view, setView] = useState<HubView>(5);
+  const [searchParams] = useSearchParams();
+  // Mở từ thông báo: /games?game=5&question=<id>
+  const linkedGame = Number(searchParams.get('game'));
+  const linkedQuestion = Number(searchParams.get('question')) || null;
+  const [view, setView] = useState<HubView>(
+    linkedGame >= 1 && linkedGame <= 6 ? (linkedGame as GameId) : 5,
+  );
+  useEffect(() => {
+    if (linkedQuestion) setView(5);
+  }, [linkedQuestion]);
 
   const items: {
     id: HubView;
@@ -431,7 +188,7 @@ export const LecturerGameHub: React.FC = () => {
                 Game 5 · Thẩm định các báo lỗi sinh viên gửi khi luyện tập
               </p>
             </div>
-            <ErrorReviewPanel />
+            <ErrorReviewPanel initialQuestionId={linkedQuestion} />
           </>
         ) : (
           <GameInfoPanel id={view} />

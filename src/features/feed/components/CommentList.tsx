@@ -26,7 +26,12 @@ export function CommentList({
   return (
     <div ref={listRef} className="space-y-3">
       {visibleComments.map((comment) => (
-        <CommentRow key={comment.id} postId={postId} comment={comment} onReply={onReply} />
+        <CommentRow
+          key={comment.id}
+          postId={postId}
+          comment={comment}
+          onReply={onReply}
+        />
       ))}
     </div>
   );
@@ -84,15 +89,25 @@ function CommentRow({
     sessionKind,
     updateComment,
     deleteComment,
+    highlightCommentId,
   } = useApp();
+  const highlighted = highlightCommentId === comment.id;
+  const rowRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!highlighted) return;
+    const frame = requestAnimationFrame(() =>
+      rowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [highlighted]);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(comment.content);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
-  const canManage = !comment.deleted &&
+  const canManage =
+    !comment.deleted &&
     comment.author.id === currentUser.id &&
-    (sessionKind !== 'api' ||
-      Number.isSafeInteger(Number(comment.id)));
+    (sessionKind !== 'api' || Number.isSafeInteger(Number(comment.id)));
   const save = async () => {
     if (!draft.trim() || draft.trim() === comment.content) {
       setEditing(false);
@@ -117,6 +132,7 @@ function CommentRow({
 
   return (
     <div
+      ref={rowRef}
       data-comment-id={comment.id}
       className={`flex items-start gap-2.5 text-xs ${isReply ? 'mt-2 ml-4' : ''}`}
     >
@@ -126,7 +142,13 @@ function CommentRow({
         onClick={openAuthorProfile}
       />
       <div className="min-w-0 flex-1">
-        <div className="rounded-lg bg-fb-input px-3 py-2">
+        <div
+          className={`rounded-lg px-3 py-2 transition-colors ${
+            highlighted
+              ? 'bg-fb-blue-soft ring-2 ring-fb-blue/40'
+              : 'bg-fb-input'
+          }`}
+        >
           <button
             type="button"
             onClick={openAuthorProfile}
@@ -257,7 +279,12 @@ function CommentRow({
           )}
         {!isReply &&
           comment.replies?.map((reply) => (
-            <CommentRow key={reply.id} postId={postId} comment={reply} isReply />
+            <CommentRow
+              key={reply.id}
+              postId={postId}
+              comment={reply}
+              isReply
+            />
           ))}
       </div>
     </div>

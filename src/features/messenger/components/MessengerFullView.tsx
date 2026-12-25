@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { matchesSearch } from '../../../shared/utils/searchText';
+import { chatDividerAt } from '../chatTimeDividers';
 import { useApp } from '../../demo/context/AppContext';
 import { AvatarWithFrame } from '../../../shared/components/AvatarWithFrame';
 import {
@@ -79,7 +81,7 @@ export const MessengerFullView: React.FC = () => {
     if (filterTab === 'UNREAD' && c.unreadCount === 0) return false;
     if (
       searchPartner.trim() &&
-      !c.partner.name.toLowerCase().includes(searchPartner.trim().toLowerCase())
+      !matchesSearch(searchPartner, c.partner.name)
     )
       return false;
     return true;
@@ -155,7 +157,8 @@ export const MessengerFullView: React.FC = () => {
   };
 
   const handleSend = async () => {
-    if (!inputText.trim() || !activeConv || isPartnerBlocked || isSending) return;
+    if (!inputText.trim() || !activeConv || isPartnerBlocked || isSending)
+      return;
     const textToSend = inputText;
     const targetConvId = activeConv.id;
     setInputText('');
@@ -336,24 +339,28 @@ export const MessengerFullView: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-2 text-fb-blue">
-                  {!isApiSession() && <button
-                    disabled={isPartnerBlocked}
-                    onClick={() =>
-                      showToast('Tính năng gọi thoại đang kết nối...', 'info')
-                    }
-                    className="p-2 rounded-full hover:bg-fb-hover disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    <Phone className="w-4 h-4" />
-                  </button>}
-                  {!isApiSession() && <button
-                    disabled={isPartnerBlocked}
-                    onClick={() =>
-                      showToast('Tính năng gọi video đang kết nối...', 'info')
-                    }
-                    className="p-2 rounded-full hover:bg-fb-hover disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    <Video className="w-4 h-4" />
-                  </button>}
+                  {!isApiSession() && (
+                    <button
+                      disabled={isPartnerBlocked}
+                      onClick={() =>
+                        showToast('Tính năng gọi thoại đang kết nối...', 'info')
+                      }
+                      className="p-2 rounded-full hover:bg-fb-hover disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <Phone className="w-4 h-4" />
+                    </button>
+                  )}
+                  {!isApiSession() && (
+                    <button
+                      disabled={isPartnerBlocked}
+                      onClick={() =>
+                        showToast('Tính năng gọi video đang kết nối...', 'info')
+                      }
+                      className="p-2 rounded-full hover:bg-fb-hover disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <Video className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -370,16 +377,14 @@ export const MessengerFullView: React.FC = () => {
                 className="flex-1 p-4 overflow-y-auto space-y-3 text-xs"
               >
                 {activeConv.messages
-                  .filter(
-                    (msg) =>
-                      Boolean(
-                        msg &&
-                          (msg.isRecalled ||
-                            msg.text?.trim() ||
-                            msg.attachmentUrl),
-                      ),
+                  .filter((msg) =>
+                    Boolean(
+                      msg &&
+                      (msg.isRecalled || msg.text?.trim() || msg.attachmentUrl),
+                    ),
                   )
-                  .map((msg) => {
+                  .map((msg, msgIdx, shownMsgs) => {
+                    const dividerLabel = chatDividerAt(shownMsgs, msgIdx);
                     const isMine = msg.senderId === currentUser.id;
                     const memberSender = isGroupConv
                       ? activeConv.members?.find(
@@ -404,6 +409,11 @@ export const MessengerFullView: React.FC = () => {
                         key={msg.id}
                         className={`flex flex-col group ${isMine ? 'items-end' : 'items-start'}`}
                       >
+                        {dividerLabel && (
+                          <div className="self-stretch my-2 text-center text-[11px] font-semibold text-fb-text-3">
+                            {dividerLabel}
+                          </div>
+                        )}
                         <div
                           className={`flex items-end gap-2 max-w-[75%] ${
                             isMine ? 'flex-row-reverse' : 'flex-row'
@@ -480,7 +490,9 @@ export const MessengerFullView: React.FC = () => {
                         >
                           {msg.timestamp}{' '}
                           {isMine &&
-                            (msg.status === 'SENDING' ? '· Đang gửi…' : '· Đã gửi')}
+                            (msg.status === 'SENDING'
+                              ? '· Đang gửi…'
+                              : '· Đã gửi')}
                         </span>
                       </div>
                     );
@@ -609,20 +621,22 @@ export const MessengerFullView: React.FC = () => {
                   <span>Tắt thông báo</span>
                 </button>
 
-                {!isApiSession() && <button
-                  type="button"
-                  onClick={() =>
-                    openReportModal(
-                      'ĐOẠN CHAT',
-                      activeConv.id,
-                      activeConv.partner.name,
-                    )
-                  }
-                  className="w-full flex items-center gap-3 p-2 rounded-lg hover:bg-fb-warning-soft text-fb-warning transition"
-                >
-                  <Shield className="w-4 h-4" />
-                  <span>Báo cáo cuộc trò chuyện</span>
-                </button>}
+                {!isApiSession() && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openReportModal(
+                        'ĐOẠN CHAT',
+                        activeConv.id,
+                        activeConv.partner.name,
+                      )
+                    }
+                    className="w-full flex items-center gap-3 p-2 rounded-lg hover:bg-fb-warning-soft text-fb-warning transition"
+                  >
+                    <Shield className="w-4 h-4" />
+                    <span>Báo cáo cuộc trò chuyện</span>
+                  </button>
+                )}
 
                 {!isGroupConv &&
                   (isPartnerBlockedByMe ? (

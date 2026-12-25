@@ -181,6 +181,14 @@ export const postsApi = {
     return expectEnvelope(result).data ?? null;
   },
 
+  /** GET /comments/{commentId}/context — bình luận đích cùng các bình luận liên quan. */
+  async getCommentContext(commentId: number): Promise<CommentResponseDto[]> {
+    const result = await api.GET('/comments/{commentId}/context', {
+      params: { path: { commentId } },
+    });
+    return expectEnvelope(result).data ?? [];
+  },
+
   /** PUT /comments/{commentId} — chỉ tác giả được sửa. */
   async updateComment(commentId: number, content: string): Promise<CommentResponseDto | null> {
     const result = await api.PUT('/comments/{commentId}', {

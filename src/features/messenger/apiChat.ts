@@ -22,10 +22,11 @@ export function formatChatTime(iso?: string): string {
   if (/^\d{1,2}:\d{2}(\s|$|·)/.test(trimmed) && !trimmed.includes('T')) {
     return trimmed;
   }
-  const normalizedIso =
-    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(trimmed)
-      ? `${trimmed}Z`
-      : trimmed;
+  const normalizedIso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(
+    trimmed,
+  )
+    ? `${trimmed}Z`
+    : trimmed;
   const time = Date.parse(normalizedIso);
   if (Number.isNaN(time)) return trimmed;
 
@@ -137,36 +138,38 @@ export function conversationFromDto(
 ): Conversation {
   const id = String(dto.conversation_id ?? existing?.id ?? '');
   const isGroup = dto.type === 'GROUP';
-  // Tìm người dùng khớp tên trong danh sách đã biết nếu là chat 1-1
-  const matchedKnown = !isGroup
-    ? Object.values(knownUsers).find(
-        (u) =>
-          u.id !== currentUserId &&
-          dto.display_name &&
-          u.name.toLowerCase() === dto.display_name.toLowerCase(),
-      )
-    : undefined;
+  // Danh sách hội thoại không trả ID đối phương; chỉ đoán theo tên khi tên đó
+  // là DUY NHẤT trong số người đã biết — trùng tên thì để trống, tránh gán nhầm người.
+  const sameName =
+    !isGroup && dto.display_name
+      ? Object.values(knownUsers).filter(
+          (u) =>
+            u.id !== currentUserId &&
+            u.name.toLowerCase() === dto.display_name!.toLowerCase(),
+        )
+      : [];
+  const matchedKnown = sameName.length === 1 ? sameName[0] : undefined;
 
-  const partner: User = existing?.partner?.id &&
-    !existing.partner.id.startsWith('conv_partner_')
-    ? {
-        ...existing.partner,
-        name: dto.display_name || existing.partner.name,
-        avatar: dto.display_avatar_url || existing.partner.avatar,
-      }
-    : matchedKnown ?? {
-        ...basicUser({
-          user_id: dto.conversation_id,
-          full_name:
-            dto.display_name ||
-            (isGroup ? `Nhóm #${id}` : `Hội thoại #${id}`),
-          avatar_url: dto.display_avatar_url,
-        }),
-        id: isGroup ? `group_${id}` : `conv_partner_${id}`,
-        classOrTitle: isGroup
-          ? `Nhóm · ${dto.member_count ?? 2} thành viên`
-          : 'Trò chuyện trực tiếp',
-      };
+  const partner: User =
+    existing?.partner?.id && !existing.partner.id.startsWith('conv_partner_')
+      ? {
+          ...existing.partner,
+          name: dto.display_name || existing.partner.name,
+          avatar: dto.display_avatar_url || existing.partner.avatar,
+        }
+      : (matchedKnown ?? {
+          ...basicUser({
+            user_id: dto.conversation_id,
+            full_name:
+              dto.display_name ||
+              (isGroup ? `Nhóm #${id}` : `Hội thoại #${id}`),
+            avatar_url: dto.display_avatar_url,
+          }),
+          id: isGroup ? `group_${id}` : `conv_partner_${id}`,
+          classOrTitle: isGroup
+            ? `Nhóm · ${dto.member_count ?? 2} thành viên`
+            : 'Trò chuyện trực tiếp',
+        });
 
   const participantIds = existing?.participantIds?.includes(currentUserId)
     ? existing.participantIds
@@ -287,4 +290,35 @@ export function conversationFromDetailDto(
     members,
     messages: existing?.messages ?? [],
   };
+}
+
+const lastActivity = (conv: Conversation): number => {
+  const last = conv.messages[conv.messages.length - 1];
+  const time = last?.createdAt ? Date.parse(last.createdAt) : NaN;
+  return Number.isNaN(time) ? -Infinity : time;
+};
+
+/**
+ * Backend có thể có nhiều hội thoại DIRECT với cùng một người (đã gặp trên server
+ * thật: 805/806, 807/808, 809/810). Chỉ giữ cuộc có hoạt động gần nhất để danh sách
+ * không hiện trùng và bấm vào người đó luôn mở đúng cuộc đang dùng.
+ * Hội thoại nhóm và hội thoại chưa xác định được người kia giữ nguyên.
+ */
+export function dedupeDirectConversations<T extends Conversation>(
+  convs: T[],
+): T[] {
+  const best = new Map<string, T>();
+  for (const conv of convs) {
+    const pid = conv.partner.id;
+    if (conv.type === 'GROUP' || !/^\d+$/.test(pid)) continue;
+    const current = best.get(pid);
+    if (!current || lastActivity(conv) > lastActivity(current))
+      best.set(pid, conv);
+  }
+  return convs.filter(
+    (conv) =>
+      conv.type === 'GROUP' ||
+      !/^\d+$/.test(conv.partner.id) ||
+      best.get(conv.partner.id) === conv,
+  );
 }

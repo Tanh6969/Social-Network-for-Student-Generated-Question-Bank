@@ -144,6 +144,53 @@ export function commentFromApi(
   };
 }
 
+/**
+ * Gộp kết quả GET /comments/{id}/context vào danh sách đã tải, để bình luận
+ * được thông báo nhắc tới luôn hiện ra dù nằm ngoài các trang đã tải.
+ */
+export function mergeCommentContext(
+  comments: CommentItem[],
+  context: CommentResponseDto[],
+  currentUser: User,
+): CommentItem[] {
+  const result: CommentItem[] = comments.map((c) => ({
+    ...c,
+    replies: c.replies ? [...c.replies] : undefined,
+  }));
+  const has = (id: string) =>
+    result.some((c) => c.id === id || c.replies?.some((r) => r.id === id));
+  const roots = [...context].sort(
+    (a, b) =>
+      Number(a.parent_comment_id != null) - Number(b.parent_comment_id != null),
+  );
+  for (const dto of roots) {
+    const item = commentFromApi(dto, currentUser);
+    if (dto.parent_comment_id == null) {
+      const existing = result.find((c) => c.id === item.id);
+      if (!existing) {
+        result.push(item);
+        continue;
+      }
+      for (const reply of item.replies ?? [])
+        if (!has(reply.id))
+          existing.replies = [...(existing.replies ?? []), reply];
+      continue;
+    }
+    if (has(item.id)) continue;
+    const parentId = String(dto.parent_comment_id);
+    const parent = result.find(
+      (c) => c.id === parentId || c.replies?.some((r) => r.id === parentId),
+    );
+    if (parent)
+      parent.replies = [
+        ...(parent.replies ?? []),
+        { ...item, replies: undefined },
+      ];
+    else result.push(item);
+  }
+  return result;
+}
+
 export async function loadApiPostComments(
   target: NonNullable<Post['apiTarget']>,
   currentUser: User,
@@ -165,18 +212,14 @@ async function loadCommentsForCountedPosts(
 ): Promise<Post[]> {
   // The post count may include soft-deleted comments; use /comments for display.
   const countedPosts = posts.filter(
-    (
-      post,
-    ): post is Post & { apiTarget: NonNullable<Post['apiTarget']> } =>
+    (post): post is Post & { apiTarget: NonNullable<Post['apiTarget']> } =>
       post.commentsCount > 0 && post.apiTarget !== undefined,
   );
   const updatedPosts = new Map<string, CommentItem[]>();
   for (let index = 0; index < countedPosts.length; index += 5) {
     const batch = countedPosts.slice(index, index + 5);
     const comments = await Promise.all(
-      batch.map((post) =>
-        loadApiPostComments(post.apiTarget, currentUser),
-      ),
+      batch.map((post) => loadApiPostComments(post.apiTarget, currentUser)),
     );
     batch.forEach((post, batchIndex) =>
       updatedPosts.set(post.id, comments[batchIndex]),
@@ -285,34 +328,64 @@ export const initialApiFeedCursor: ApiFeedCursor = {
 };
 
 /** Nạp thêm bài viết và video theo cursor của backend. */
-export async function loadApiFeedPage(currentUser: User, cursor: ApiFeedCursor) {
+export async function loadApiFeedPage(
+  currentUser: User,
+  cursor: ApiFeedCursor,
+) {
   const [activity, mine, publicPage, videos] = await Promise.all([
-    cursor.activity.hasNext ? postsApi.getActivityFeed(cursor.activity.after, 10)
+    cursor.activity.hasNext
+      ? postsApi.getActivityFeed(cursor.activity.after, 10)
       : Promise.resolve({ items: [], hasNext: false, after: undefined }),
-    cursor.mine.hasNext ? postsApi.getMyPosts(cursor.mine.after, 10)
+    cursor.mine.hasNext
+      ? postsApi.getMyPosts(cursor.mine.after, 10)
       : Promise.resolve({ items: [], hasNext: false, after: undefined }),
-    cursor.public.hasNext ? searchApi.search({ type: 'POST', after: cursor.public.after, limit: 10 })
-      .catch(() => ({ items: [], hasNext: false, after: undefined, totalHits: 0 }))
-      : Promise.resolve({ items: [], hasNext: false, after: undefined, totalHits: 0 }),
-    cursor.videos.hasNext ? postsApi.getVideoPosts(undefined, cursor.videos.after)
-      .catch(() => ({ items: [], hasNext: false, after: undefined }))
+    cursor.public.hasNext
+      ? searchApi
+          .search({ type: 'POST', after: cursor.public.after, limit: 10 })
+          .catch(() => ({
+            items: [],
+            hasNext: false,
+            after: undefined,
+            totalHits: 0,
+          }))
+      : Promise.resolve({
+          items: [],
+          hasNext: false,
+          after: undefined,
+          totalHits: 0,
+        }),
+    cursor.videos.hasNext
+      ? postsApi
+          .getVideoPosts(undefined, cursor.videos.after)
+          .catch(() => ({ items: [], hasNext: false, after: undefined }))
       : Promise.resolve({ items: [], hasNext: false, after: undefined }),
   ]);
 
   const result = new Map<string, Post>();
   for (const dto of mine.items) {
-    if (dto.post_id != null) result.set(String(dto.post_id), postFromApi(dto, currentUser));
+    if (dto.post_id != null)
+      result.set(String(dto.post_id), postFromApi(dto, currentUser));
   }
   const ids = [
-    ...activity.items.filter((item) => item.target_type === 'POST' && item.target_id != null)
+    ...activity.items
+      .filter((item) => item.target_type === 'POST' && item.target_id != null)
       .map((item) => item.target_id!),
-    ...publicPage.items.map((item) => item.post?.post_id).filter((id): id is number => id != null),
-    ...videos.items.map((item) => item.post_id).filter((id): id is number => id != null),
+    ...publicPage.items
+      .map((item) => item.post?.post_id)
+      .filter((id): id is number => id != null),
+    ...videos.items
+      .map((item) => item.post_id)
+      .filter((id): id is number => id != null),
   ].filter((id) => !result.has(String(id)));
-  const details = await Promise.allSettled([...new Set(ids)].map((id) => postsApi.getPost(id)));
+  const details = await Promise.allSettled(
+    [...new Set(ids)].map((id) => postsApi.getPost(id)),
+  );
   for (const detail of details) {
     if (detail.status === 'fulfilled' && detail.value?.post_id != null)
-      result.set(String(detail.value.post_id), postFromApi(detail.value, currentUser));
+      result.set(
+        String(detail.value.post_id),
+        postFromApi(detail.value, currentUser),
+      );
   }
   for (const item of activity.items) {
     if (item.target_type === 'POST') continue;
@@ -325,7 +398,12 @@ export async function loadApiFeedPage(currentUser: User, cursor: ApiFeedCursor) 
   });
   return {
     posts: await loadCommentsForCountedPosts([...result.values()], currentUser),
-    cursor: { activity: next(activity), mine: next(mine), public: next(publicPage), videos: next(videos) },
+    cursor: {
+      activity: next(activity),
+      mine: next(mine),
+      public: next(publicPage),
+      videos: next(videos),
+    },
   };
 }
 

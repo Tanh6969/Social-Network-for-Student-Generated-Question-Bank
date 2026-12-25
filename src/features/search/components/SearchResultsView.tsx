@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { matchesSearch } from '../../../shared/utils/searchText';
 import { ApiSearchResultsView } from './ApiSearchResultsView';
 import { useApp } from '../../demo/context/AppContext';
 import { AvatarWithFrame } from '../../../shared/components/AvatarWithFrame';
@@ -36,16 +37,12 @@ export const SearchResultsView: React.FC = () => {
   const uMatch = allUsers.filter(
     (u) =>
       !isBlockedEitherWay(u.id) &&
-      (u.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        u.classOrTitle.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        u.faculty.toLowerCase().includes(searchQuery.toLowerCase())),
+      matchesSearch(searchQuery, u.name, u.classOrTitle, u.faculty),
   );
 
   const qMatch = questions.filter(
     (q) =>
-      q.content.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      q.subject.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      q.chapter.toLowerCase().includes(searchQuery.toLowerCase()),
+      matchesSearch(searchQuery, q.content, q.subject, q.chapter),
   );
 
   const pMatch = posts.filter(
@@ -55,8 +52,7 @@ export const SearchResultsView: React.FC = () => {
         p.privacy === 'PUBLIC' ||
         (p.privacy === 'FRIENDS' &&
           friendStatuses[p.author.id] === 'FRIEND')) &&
-      (p.content.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        Boolean(p.subjectTag?.toLowerCase().includes(searchQuery.toLowerCase()))),
+      matchesSearch(searchQuery, p.content, p.subjectTag),
   );
 
   return (

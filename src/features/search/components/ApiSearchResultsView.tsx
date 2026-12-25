@@ -4,6 +4,7 @@ import { errorMessage } from '../../../api';
 import { searchApi, type SearchResultItemDto, type SearchType } from '../../../api/search';
 import { useApp } from '../../demo/context/AppContext';
 import { SkeletonRows } from '../../../shared/components/Skeleton';
+import { matchesSearch } from '../../../shared/utils/searchText';
 
 const FILTERS: { type: SearchType; label: string }[] = [
   { type: 'ALL', label: 'Tất cả' },
@@ -15,7 +16,7 @@ const FILTERS: { type: SearchType; label: string }[] = [
 ];
 
 export function ApiSearchResultsView() {
-  const { searchQuery, setViewingUserId, setActiveTab, openPostById } = useApp();
+  const { searchQuery, setViewingUserId, setActiveTab, openPostById, allUsers } = useApp();
   const navigate = useNavigate();
   const [type, setType] = useState<SearchType>('ALL');
   const [items, setItems] = useState<SearchResultItemDto[]>([]);
@@ -54,6 +55,24 @@ export function ApiSearchResultsView() {
     return () => { cancelled = true; clearTimeout(timer); };
   }, [query, type]);
 
+  // Người đã có trên máy (bạn bè, người từng nhắn tin…) khớp không dấu, không theo
+  // thứ tự từ — bổ sung cho kết quả /search vốn phụ thuộc cách backend xử lý dấu.
+  const serverUserIds = new Set(items.map((item) => item.user?.user_id).filter((id) => id != null).map(String));
+  const localUsers = query && (type === 'ALL' || type === 'USER')
+    ? allUsers.filter((u) => !serverUserIds.has(u.id) && matchesSearch(query, u.name))
+    : [];
+  const localItems: SearchResultItemDto[] = localUsers.map((u) => ({
+    type: 'USER',
+    user: {
+      user_id: Number(u.id),
+      full_name: u.name,
+      avatar_url: u.avatar,
+      student_lecturer_code: u.classOrTitle,
+      school_faculty: u.faculty,
+    },
+  }));
+  const shownItems = [...localItems, ...items];
+
   const loadMore = async () => {
     if (!hasNext || moreLoading || after === undefined) return;
     setMoreLoading(true);
@@ -84,7 +103,7 @@ export function ApiSearchResultsView() {
   return (
     <main className="mx-auto w-full max-w-4xl space-y-4 px-3 py-5 sm:px-6">
       <h1 className="text-xl font-bold text-fb-text">Kết quả tìm kiếm</h1>
-      <p className="text-sm text-fb-text-2">{query ? `“${query}” · ${total} kết quả` : 'Nhập từ khóa để tìm kiếm.'}</p>
+      <p className="text-sm text-fb-text-2">{query ? `“${query}” · ${total + localItems.length} kết quả` : 'Nhập từ khóa để tìm kiếm.'}</p>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Lọc kết quả">
         {FILTERS.map((filter) => (
           <button key={filter.type} type="button" onClick={() => setType(filter.type)}
@@ -96,9 +115,9 @@ export function ApiSearchResultsView() {
       </div>
       {error && <div role="alert" className="rounded-lg bg-fb-card p-4 text-sm text-fb-danger">{error}</div>}
       {loading && <SkeletonRows count={3} label="Đang tìm kiếm…" />}
-      {!loading && query && !error && items.length === 0 &&
+      {!loading && query && !error && shownItems.length === 0 &&
         <p className="rounded-lg bg-fb-card p-8 text-center text-sm text-fb-text-2">Không tìm thấy kết quả phù hợp.</p>}
-      {!loading && items.map((item, index) => {
+      {!loading && shownItems.map((item, index) => {
         const key = `${item.type}-${item.user?.user_id ?? item.post?.post_id ?? item.question?.question_id ?? item.session?.session_id ?? item.subject?.subject_id ?? index}`;
         return <article key={key} className="rounded-lg bg-fb-card p-4 shadow-fb-card text-sm text-fb-text">
           {item.user && <div className="flex items-center gap-3">

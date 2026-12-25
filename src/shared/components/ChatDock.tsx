@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { chatDividerAt } from '../../features/messenger/chatTimeDividers';
 import { useApp } from '../../features/demo/context/AppContext';
 import { AvatarWithFrame } from './AvatarWithFrame';
 import { AutoScrollArea } from './AutoScrollArea';
@@ -219,16 +220,14 @@ export const ChatDock: React.FC = () => {
               className="flex-1 overflow-y-auto px-3 py-3 text-sm"
             >
               {conv.messages
-                .filter(
-                  (msg) =>
-                    Boolean(
-                      msg &&
-                        (msg.isRecalled ||
-                          msg.text?.trim() ||
-                          msg.attachmentUrl),
-                    ),
+                .filter((msg) =>
+                  Boolean(
+                    msg &&
+                    (msg.isRecalled || msg.text?.trim() || msg.attachmentUrl),
+                  ),
                 )
-                .map((msg) => {
+                .map((msg, msgIdx, shownMsgs) => {
+                  const dividerLabel = chatDividerAt(shownMsgs, msgIdx);
                   const isMine = msg.senderId === currentUser.id;
                   const memberSender = isGroup
                     ? conv.members?.find((m) => m.userId === msg.senderId)
@@ -251,6 +250,11 @@ export const ChatDock: React.FC = () => {
                       key={msg.id}
                       className={`group mb-2.5 flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
                     >
+                      {dividerLabel && (
+                        <div className="self-stretch my-2 text-center text-[11px] font-semibold text-fb-text-3">
+                          {dividerLabel}
+                        </div>
+                      )}
                       <div
                         className={`flex max-w-[86%] items-end gap-2 ${
                           isMine ? 'flex-row-reverse' : 'flex-row'
@@ -314,16 +318,13 @@ export const ChatDock: React.FC = () => {
                                 {isMine && (
                                   <button
                                     onClick={() => {
-                                      recallMessage(
-                                        convId,
-                                        msg.id,
-                                        'EVERYONE',
-                                      );
+                                      recallMessage(convId, msg.id, 'EVERYONE');
                                       setActiveMessageMenu(null);
                                     }}
                                     className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-fb-danger hover:bg-fb-danger-soft"
                                   >
-                                    <Undo2 className="h-3.5 w-3.5" /> Thu hồi tin
+                                    <Undo2 className="h-3.5 w-3.5" /> Thu hồi
+                                    tin
                                   </button>
                                 )}
                                 <button
@@ -333,7 +334,8 @@ export const ChatDock: React.FC = () => {
                                   }}
                                   className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-fb-text hover:bg-fb-hover"
                                 >
-                                  <Trash2 className="h-3.5 w-3.5" /> Xóa ở phía tôi
+                                  <Trash2 className="h-3.5 w-3.5" /> Xóa ở phía
+                                  tôi
                                 </button>
                               </div>
                             )}

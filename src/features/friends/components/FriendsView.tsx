@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { matchesSearch } from '../../../shared/utils/searchText';
 import { useApp } from '../../demo/context/AppContext';
 import {
   BadgeCheck,
@@ -137,15 +138,9 @@ export const FriendsView: React.FC = () => {
       !dismissedSuggestionIds.includes(u.id),
   );
 
-  const userMatches = (u: User, query: string) => {
-    const q = query.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      u.name.toLowerCase().includes(q) ||
-      u.classOrTitle.toLowerCase().includes(q) ||
-      u.faculty.toLowerCase().includes(q)
-    );
-  };
+  // Không phân biệt dấu & thứ tự từ: "tien thanh" / "Thành Tiến" đều khớp "Tiến Thành".
+  const userMatches = (u: User, query: string) =>
+    matchesSearch(query, u.name, u.classOrTitle, u.faculty);
   const matchSearch = (u: User) => userMatches(u, searchTerm);
 
   const blockSearchTerm = blockSearch.trim();

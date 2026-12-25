@@ -311,6 +311,22 @@ export interface AppNotification {
   actor?: User;
   targetId?: string;
   targetType?: 'BADGE' | 'SESSION' | 'POST' | 'QUESTION' | 'USER' | 'CONVERSATION';
+  /** Loại thông báo gốc từ API (NotificationDto.type), dùng để điều hướng khi bấm. */
+  apiType?: string;
+  /** NotificationMetadata đã rút gọn: bình luận nguồn, số người gộp, câu hỏi được xác nhận… */
+  meta?: {
+    sourceCommentId?: number;
+    parentCommentId?: number;
+    actorCount?: number;
+    eventCount?: number;
+    withdrawn?: boolean;
+    confirmedQuestions?: {
+      questionId?: number;
+      subjectName?: string;
+      snippet?: string;
+      points?: number;
+    }[];
+  };
 }
 
 export type MainTab =

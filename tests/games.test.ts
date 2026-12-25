@@ -117,14 +117,19 @@ describe('trò chơi — phiên demo', () => {
     const qid = set.questions![0].question_id!;
     await practice.report(qid, 'Đáp án sai');
 
-    const reports = await games.getErrorReports();
-    const mine = reports.find((r) => r.question_id === qid)!;
-    expect(mine).toMatchObject({ comment: 'Đáp án sai' });
-    await games.reviewError(qid, mine.rating_user_id, true, 'Đúng là sai');
-    const after = (await games.getErrorReports(qid))[0];
-    expect(after.review).toMatchObject({ is_confirmed: true });
+    const page = await games.listErrorReports({ status: 'PENDING' });
+    expect(page.items?.some((g) => g.question_id === qid)).toBe(true);
+    const detail = await games.getErrorReportDetail(qid);
+    const ticket = detail.reports!.find((r) => r.description === 'Đáp án sai')!;
+    expect(ticket.status).toBe('PENDING');
+    await games.reviewErrorReport(qid, ticket.report_key!, true, 'Đúng là sai');
+    const after = await games.getErrorReportDetail(qid);
+    expect(after.confirmed_error).toBe(true);
+    expect(
+      after.reports!.find((r) => r.report_key === ticket.report_key)!.status,
+    ).toBe('CONFIRMED');
     await expect(
-      games.reviewError(qid, mine.rating_user_id, false),
+      games.reviewErrorReport(qid, ticket.report_key!, false),
     ).rejects.toThrow(/đã được thẩm định/);
   });
 });
@@ -174,7 +179,7 @@ describe('trò chơi — phiên thật gọi đúng Swagger', () => {
     await games.predictApprovedQuestions(12, 3, 5);
     await games.predictBankSize(10, 250);
     await games.submitGame6(3, [105, 107]);
-    await games.reviewError(7, 55, true, ' Thiếu dữ kiện ');
+    await games.reviewErrorReport(7, 'k1', true, ' Thiếu dữ kiện ');
 
     expect(requests.map((r) => `${r.method} ${r.path}`)).toEqual([
       'POST /games/check-in',
@@ -183,7 +188,7 @@ describe('trò chơi — phiên thật gọi đúng Swagger', () => {
       'POST /games/prediction/approved-questions',
       'POST /games/prediction/bank-size',
       'POST /games/prediction/submit',
-      'POST /questions/7/ratings/55/review-error',
+      'POST /games/error-reports/7/review',
     ]);
     const q = new URLSearchParams(requests[1].query);
     expect([q.get('period'), q.get('subject_id')]).toEqual(['SUBJECT', '10']);
@@ -204,9 +209,9 @@ describe('trò chơi — phiên thật gọi đúng Swagger', () => {
       minigame_session_id: 3,
       selected_llm_question_ids: [105, 107],
     });
-    // Swagger đặt tên trường sai chính tả "is_comfirmed" — FE phải gửi đúng như vậy.
     expect(requests[6].body).toEqual({
-      is_comfirmed: true,
+      report_key: 'k1',
+      confirmed: true,
       notes: 'Thiếu dữ kiện',
     });
   });
@@ -219,7 +224,7 @@ describe('trò chơi — phiên thật gọi đúng Swagger', () => {
     await expect(games.getGame6ActiveSession()).rejects.toThrow('Lỗi máy chủ');
   });
 
-  it('lịch sử dự đoán đọc hết các trang; phiên thật chưa có API liệt kê báo lỗi', async () => {
+  it('lịch sử dự đoán đọc hết các trang; báo lỗi Game 5 lấy từ /games/error-reports', async () => {
     respond = (_m, url) => {
       if (url.pathname.endsWith('/games/my-predictions')) {
         return url.searchParams.get('after')
@@ -249,9 +254,16 @@ describe('trò chơi — phiên thật gọi đúng Swagger', () => {
     expect(
       (await games.getMyPredictions()).map((p) => p.prediction_id),
     ).toEqual([1, 2]);
-    // Backend tách báo lỗi sang PUT /questions/{id}/report và chưa có API liệt kê.
-    expect(await games.getErrorReports()).toEqual([]);
-    expect(await games.getErrorReports(7)).toEqual([]);
+    await games.listErrorReports({ status: 'CONFIRMED', page: 2, q: '  ' });
+    const list = requests.find((r) => r.path === '/games/error-reports')!;
+    const lq = new URLSearchParams(list.query);
+    expect([lq.get('status'), lq.get('page'), lq.has('q')]).toEqual([
+      'CONFIRMED',
+      '2',
+      false,
+    ]);
+    await games.getErrorReportDetail(7);
+    expect(requests.at(-1)!.path).toBe('/games/error-reports/7');
     expect(requests.some((r) => r.path.includes('/ratings'))).toBe(false);
   });
 });

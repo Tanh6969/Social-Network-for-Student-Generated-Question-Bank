@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { matchesSearch } from '../utils/searchText';
 import { useNavigate } from 'react-router';
 import { useApp } from '../../features/demo/context/AppContext';
 import { AvatarWithFrame } from './AvatarWithFrame';
@@ -35,6 +36,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { isApiSession } from '../../api/session-mode';
 import { prefetchBank } from '../../features/bank/bankQuery';
 import { searchApi, type SearchResultItemDto } from '../../api/search';
+import {
+  NotificationDetailModal,
+  NotificationItem,
+} from '../../features/notifications/NotificationItem';
+import { notificationAction } from '../../features/notifications/notificationActions';
+import type { AppNotification } from '../../features/demo/types';
 
 interface SearchSuggestionItem {
   id: string;
@@ -71,6 +78,7 @@ export const Navbar: React.FC = () => {
     unreadNotificationsCount,
     pendingFriendRequestsCount,
     openPostById,
+    openCommentById,
     allUsers,
     posts,
     friendStatuses,
@@ -257,9 +265,7 @@ export const Navbar: React.FC = () => {
     for (const u of allUsers) {
       if (isBlockedEitherWay(u.id)) continue;
       if (
-        u.name.toLowerCase().includes(q) ||
-        u.classOrTitle.toLowerCase().includes(q) ||
-        u.faculty.toLowerCase().includes(q)
+        matchesSearch(trimmedSearchQuery, u.name, u.classOrTitle, u.faculty)
       ) {
         const isFriend = friendStatuses[u.id] === 'FRIEND';
         const roleLabel = u.role === 'LECTURER' ? 'Giảng viên' : 'Sinh viên';
@@ -288,7 +294,7 @@ export const Navbar: React.FC = () => {
     for (const conv of conversations) {
       if (
         conv.type === 'GROUP' &&
-        conv.partner.name.toLowerCase().includes(q)
+        matchesSearch(trimmedSearchQuery, conv.partner.name)
       ) {
         const memberCount = conv.memberCount ?? conv.members?.length ?? 3;
         pushItem({
@@ -309,9 +315,7 @@ export const Navbar: React.FC = () => {
     // 4. Gợi ý Bộ câu hỏi / Phiên ôn tập trong bộ nhớ
     for (const sess of sessions) {
       if (
-        sess.title.toLowerCase().includes(q) ||
-        sess.subject.toLowerCase().includes(q) ||
-        sess.chapter.toLowerCase().includes(q)
+        matchesSearch(trimmedSearchQuery, sess.title, sess.subject, sess.chapter)
       ) {
         pushItem({
           id: `session-${sess.id}`,
@@ -331,9 +335,12 @@ export const Navbar: React.FC = () => {
     for (const post of posts) {
       if (isBlockedEitherWay(post.author.id)) continue;
       if (
-        post.content.toLowerCase().includes(q) ||
-        post.author.name.toLowerCase().includes(q) ||
-        Boolean(post.subjectTag?.toLowerCase().includes(q))
+        matchesSearch(
+          trimmedSearchQuery,
+          post.content,
+          post.author.name,
+          post.subjectTag,
+        )
       ) {
         const snippet =
           post.content.replace(/\s+/g, ' ').trim() ||
@@ -358,9 +365,12 @@ export const Navbar: React.FC = () => {
     // 6. Gợi ý Câu hỏi trong ngân hàng
     for (const question of questions) {
       if (
-        question.content.toLowerCase().includes(q) ||
-        question.subject.toLowerCase().includes(q) ||
-        question.chapter.toLowerCase().includes(q)
+        matchesSearch(
+          trimmedSearchQuery,
+          question.content,
+          question.subject,
+          question.chapter,
+        )
       ) {
         pushItem({
           id: `question-${question.id}`,
@@ -504,6 +514,35 @@ export const Navbar: React.FC = () => {
     closeAllDropdowns();
     setViewingUserId(null);
     setActiveTab(tab);
+  };
+
+  const [detailNotif, setDetailNotif] = useState<AppNotification | null>(null);
+  const openNotification = (notif: AppNotification) => {
+    const action = notificationAction(notif);
+    switch (action.kind) {
+      case 'game5':
+        // Giảng viên: mở thẳng câu hỏi bị báo lỗi ở Game 5
+        navigate(
+          `/games?game=5${action.questionId ? `&question=${action.questionId}` : ''}`,
+        );
+        break;
+      case 'detail':
+        setDetailNotif(notif);
+        break;
+      case 'comment':
+        void openCommentById(action.commentId, action.postId);
+        break;
+      case 'post':
+        void openPostById(action.postId);
+        break;
+      case 'profile':
+        setViewingUserId(action.userId === currentUser.id ? null : action.userId);
+        setActiveTab('profile');
+        break;
+      case 'tab':
+        handleTabClick(action.tab);
+        break;
+    }
   };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -1049,52 +1088,15 @@ export const Navbar: React.FC = () => {
 
               <div className="divide-y divide-fb-divider overflow-y-auto max-h-[60vh] flex-1">
                 {notifications.map((notif) => (
-                  <div
+                  <NotificationItem
                     key={notif.id}
+                    notif={notif}
                     onClick={() => {
                       markNotificationAsRead(notif.id);
-                      if (notif.targetType === 'POST' && notif.targetId) {
-                        void openPostById(Number(notif.targetId));
-                      } else if (notif.targetType === 'USER' && notif.targetId) {
-                        setViewingUserId(notif.targetId);
-                        setActiveTab('profile');
-                      } else if (notif.targetType === 'CONVERSATION') {
-                        handleTabClick('messenger');
-                      } else if (notif.type === 'QUESTION_APPROVED') {
-                        handleTabClick('bank');
-                      } else if (notif.type === 'FRIEND_REQUEST') {
-                        handleTabClick('friends');
-                      } else if (notif.type === 'MINIGAME_WIN') {
-                        handleTabClick('game');
-                      } else if (notif.type === 'LECTURER_NOTE') {
-                        handleTabClick('feed');
-                      }
+                      openNotification(notif);
                       setIsNotificationsOpen(false);
                     }}
-                    className={`flex items-start gap-3 p-2.5 rounded-lg cursor-pointer transition ${
-                      notif.isRead
-                        ? 'hover:bg-fb-hover/50 opacity-80'
-                        : 'bg-fb-blue-soft/60 hover:bg-fb-blue/20 font-medium'
-                    }`}
-                  >
-                    <div className="w-9 h-9 rounded-full bg-fb-blue-soft text-fb-blue flex items-center justify-center shrink-0">
-                      <Bell className="w-4 h-4" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-semibold text-fb-text">
-                        {notif.title}
-                      </p>
-                      <p className="text-xs text-fb-text-2 line-clamp-2 mt-0.5">
-                        {notif.message}
-                      </p>
-                      <span className="text-xs text-fb-text-3 mt-1 block">
-                        {notif.timestamp}
-                      </span>
-                    </div>
-                    {!notif.isRead && (
-                      <span className="w-2.5 h-2.5 rounded-full bg-fb-blue shrink-0 mt-1" />
-                    )}
-                  </div>
+                  />
                 ))}
                 {notificationsHasMore && (
                   <button type="button" onClick={loadMoreNotifications}
@@ -1223,6 +1225,16 @@ export const Navbar: React.FC = () => {
           )}
         </div>
       </div>
+      {detailNotif && (
+        <NotificationDetailModal
+          notif={detailNotif}
+          onClose={() => setDetailNotif(null)}
+          onOpenGames={() => {
+            setDetailNotif(null);
+            handleTabClick('game');
+          }}
+        />
+      )}
     </header>
   );
 };
