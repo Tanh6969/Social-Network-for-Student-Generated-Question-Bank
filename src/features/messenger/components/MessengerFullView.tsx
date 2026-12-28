@@ -483,17 +483,6 @@ export const MessengerFullView: React.FC = () => {
                             </div>
                           )}
                         </div>
-                        <span
-                          className={`text-xs text-fb-text-3 mt-1 ${
-                            isMine ? 'pr-1 text-right' : 'pl-11 text-left'
-                          }`}
-                        >
-                          {msg.timestamp}{' '}
-                          {isMine &&
-                            (msg.status === 'SENDING'
-                              ? '· Đang gửi…'
-                              : '· Đã gửi')}
-                        </span>
                       </div>
                     );
                   })}

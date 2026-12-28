@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Check,
   Clock3,
@@ -78,6 +78,7 @@ export function ApiCosmeticsView() {
   const [busy, setBusy] = useState<number | null>(null);
   const [confirmBuy, setConfirmBuy] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const hasLoaded = useRef(false);
 
   const reload = useCallback(async () => {
     const [shopPage, bagPage] = await Promise.all([
@@ -108,11 +109,14 @@ export function ApiCosmeticsView() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    if (!hasLoaded.current) setLoading(true);
     setError(null);
     void reload().catch((cause: unknown) => {
       if (!cancelled) setError(errorMessage(cause, 'Không tải được kho vật phẩm.'));
-    }).finally(() => { if (!cancelled) setLoading(false); });
+    }).finally(() => {
+      hasLoaded.current = true;
+      if (!cancelled) setLoading(false);
+    });
     return () => { cancelled = true; };
   }, [reload]);
 

@@ -342,14 +342,6 @@ export const ChatDock: React.FC = () => {
                           </div>
                         )}
                       </div>
-                      <span
-                        className={`mt-1 text-[11px] leading-none text-fb-text-3 ${
-                          isMine ? 'pr-1 text-right' : 'pl-9 text-left'
-                        }`}
-                      >
-                        {msg.timestamp}
-                        {isMine && !msg.isRecalled && ' · Đã gửi'}
-                      </span>
                     </div>
                   );
                 })}
