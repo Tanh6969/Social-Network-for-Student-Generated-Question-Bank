@@ -31,6 +31,9 @@ export function basicUser(info: {
   school_faculty?: string;
 }): User {
   const role = toRole(info.role);
+  const isSystemAccount =
+    info.role === 'SYSTEM' ||
+    info.full_name?.trim().toLocaleLowerCase('vi') === 'hệ thống';
   return {
     id: String(info.user_id),
     name: info.full_name || `Người dùng #${info.user_id ?? '?'}`,
@@ -49,6 +52,7 @@ export function basicUser(info: {
     followersCount: 0,
     isOnline: false,
     verifiedLecturer: role === 'LECTURER' ? true : undefined,
+    isSystemAccount,
   };
 }
 

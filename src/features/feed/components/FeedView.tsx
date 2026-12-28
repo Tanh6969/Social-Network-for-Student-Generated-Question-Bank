@@ -411,7 +411,11 @@ export const FeedView: React.FC = () => {
                     <span>Bình luận</span>
                   </button>
 
-                  <PostShareButton postId={post.id} showToast={showToast} />
+                  <PostShareButton
+                    postId={post.id}
+                    isApiPost={Boolean(post.apiTarget?.type === 'POST')}
+                    showToast={showToast}
+                  />
                 </div>
               )}
             </article>

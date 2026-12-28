@@ -1,6 +1,6 @@
 import React from 'react';
 import { User } from '../../features/demo/types';
-import { BadgeCheck } from 'lucide-react';
+import { BadgeCheck, Settings } from 'lucide-react';
 import { useApp } from '../../features/demo/context/AppContext';
 import { UserHoverCard } from './UserHoverCard';
 
@@ -24,6 +24,9 @@ export const AvatarWithFrame: React.FC<AvatarWithFrameProps> = ({
   hoverCard = false,
 }) => {
   const { isPresenceVisible } = useApp();
+  const isSystemAccount =
+    Boolean(user.isSystemAccount) ||
+    user.name?.trim().toLocaleLowerCase('vi') === 'hệ thống';
   const sizeMap = {
     xs: 'w-6 h-6',
     sm: 'w-8 h-8',
@@ -55,27 +58,49 @@ export const AvatarWithFrame: React.FC<AvatarWithFrameProps> = ({
       onClick={onClick}
       className={`relative inline-flex shrink-0 items-center justify-center rounded-full ${onClick ? 'cursor-pointer' : ''} ${className}`}
     >
-      <span
-        className={`inline-block overflow-hidden rounded-full ${sizeMap[size]} ${getFrameRingClass()}`}
-      >
-        <img
-          src={user.avatar}
-          alt={user.name}
-          className="h-full w-full object-cover"
-          style={{
-            objectPosition: `${user.avatarCrop?.x ?? 50}% ${user.avatarCrop?.y ?? 50}%`,
-            transform: `scale(${user.avatarCrop?.zoom ?? 1})`,
-          }}
-        />
-      </span>
+      {isSystemAccount ? (
+        <span
+          className={`inline-flex items-center justify-center overflow-hidden rounded-full bg-gray-600 text-white ${sizeMap[size]}`}
+          aria-label="Hệ thống"
+        >
+          <Settings
+            className={
+              size === 'xs' || size === 'sm'
+                ? 'h-4 w-4'
+                : size === 'md'
+                  ? 'h-5 w-5'
+                  : 'h-7 w-7'
+            }
+          />
+        </span>
+      ) : (
+        <span
+          className={`inline-block overflow-hidden rounded-full ${sizeMap[size]} ${getFrameRingClass()}`}
+        >
+          <img
+            src={user.avatar}
+            alt={user.name}
+            className="h-full w-full object-cover"
+            onError={(event) => {
+              if (event.currentTarget.dataset.fallbackApplied === 'true') return;
+              event.currentTarget.dataset.fallbackApplied = 'true';
+              event.currentTarget.src = '/default-avatar.svg';
+            }}
+            style={{
+              objectPosition: `${user.avatarCrop?.x ?? 50}% ${user.avatarCrop?.y ?? 50}%`,
+              transform: `scale(${user.avatarCrop?.zoom ?? 1})`,
+            }}
+          />
+        </span>
+      )}
 
-      {user.frameUrl && (
+      {!isSystemAccount && user.frameUrl && (
         <img src={user.frameUrl} alt="" aria-hidden="true"
           className="pointer-events-none absolute -inset-[12%] h-[124%] w-[124%] object-contain" />
       )}
 
       {/* Online indicator dot */}
-      {showOnline && user.isOnline && isPresenceVisible(user.id) && (
+      {!isSystemAccount && showOnline && user.isOnline && isPresenceVisible(user.id) && (
         <span
           className={`absolute bottom-0 right-0 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#242526] ${
             size === 'xs' || size === 'sm'
@@ -89,7 +114,7 @@ export const AvatarWithFrame: React.FC<AvatarWithFrameProps> = ({
       )}
 
       {/* Verified lecturer badge */}
-      {showLecturerBadge && user.role === 'LECTURER' && (
+      {!isSystemAccount && showLecturerBadge && user.role === 'LECTURER' && (
         <span
           className="absolute -bottom-0.5 -right-0.5 bg-blue-600 text-white rounded-full p-0.5 shadow-sm"
           title="Giảng viên đã xác thực"

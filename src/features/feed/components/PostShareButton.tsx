@@ -6,9 +6,11 @@ const shareableDemoPostIds = new Set(mockPosts.map((post) => post.id));
 
 export function PostShareButton({
   postId,
+  isApiPost = false,
   showToast,
 }: {
   postId: string;
+  isApiPost?: boolean;
   showToast: (message: string, type: 'success' | 'error') => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -36,7 +38,7 @@ export function PostShareButton({
 
   const copyLink = async () => {
     setMenuOpen(false);
-    if (!shareableDemoPostIds.has(postId)) {
+    if (!isApiPost && !shareableDemoPostIds.has(postId)) {
       showToast(
         'Bài viết mới chỉ lưu trong phiên demo, chưa thể chia sẻ liên kết.',
         'error',
@@ -46,7 +48,19 @@ export function PostShareButton({
     try {
       const url = new URL('/feed', window.location.origin);
       url.searchParams.set('post', postId);
-      await navigator.clipboard.writeText(url.toString());
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url.toString());
+      } else {
+        const input = document.createElement('textarea');
+        input.value = url.toString();
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.select();
+        const copied = document.execCommand('copy');
+        input.remove();
+        if (!copied) throw new Error('Copy command was rejected');
+      }
       showToast('Đã sao chép liên kết bài viết.', 'success');
     } catch {
       showToast('Không sao chép được liên kết. Hãy thử lại.', 'error');

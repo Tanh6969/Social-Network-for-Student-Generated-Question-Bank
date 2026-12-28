@@ -8,6 +8,7 @@ import {
   Flag,
   MessageCircle,
   Reply,
+  Settings,
   ShieldAlert,
   Trophy,
   UserCheck,
@@ -44,6 +45,15 @@ function typeIcon(n: AppNotification) {
   return TYPE_ICON[n.apiType ?? n.type] ?? { icon: Bell, tone: 'bg-fb-blue' };
 }
 
+function isSystemNotification(n: AppNotification) {
+  return (
+    Boolean(n.actor?.isSystemAccount) ||
+    [n.actor?.name, n.title, n.message]
+      .filter(Boolean)
+      .some((text) => text?.toLocaleLowerCase('vi').includes('hệ thống'))
+  );
+}
+
 /** Một dòng trong danh sách thông báo: ảnh người gửi + biểu tượng loại. */
 export function NotificationItem({
   notif,
@@ -54,6 +64,7 @@ export function NotificationItem({
 }) {
   const { icon: Icon, tone } = typeIcon(notif);
   const withdrawn = notif.meta?.withdrawn;
+  const systemNotification = isSystemNotification(notif);
   return (
     <div
       onClick={onClick}
@@ -64,7 +75,11 @@ export function NotificationItem({
       }`}
     >
       <div className="relative shrink-0">
-        {notif.actor ? (
+        {systemNotification ? (
+          <div className="w-10 h-10 rounded-full bg-gray-600 text-white flex items-center justify-center">
+            <Settings className="w-5 h-5" />
+          </div>
+        ) : notif.actor ? (
           <AvatarWithFrame user={notif.actor} size="md" />
         ) : (
           <div
@@ -73,7 +88,7 @@ export function NotificationItem({
             <Icon className="w-5 h-5" />
           </div>
         )}
-        {notif.actor && (
+        {notif.actor && !systemNotification && (
           <span
             className={`absolute -bottom-1 -right-1 w-5 h-5 rounded-full ${tone} text-white flex items-center justify-center ring-2 ring-fb-card`}
           >
