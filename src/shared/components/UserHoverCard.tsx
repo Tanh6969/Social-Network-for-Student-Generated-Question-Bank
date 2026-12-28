@@ -61,6 +61,10 @@ export const UserHoverCard: React.FC<UserHoverCardProps> = ({
     setActiveTab('profile');
   };
 
+  if (disabled || user.isSystemAccount) {
+    return <>{children}</>;
+  }
+
   return (
     <span
       ref={triggerRef}
@@ -84,11 +88,7 @@ export const UserHoverCard: React.FC<UserHoverCardProps> = ({
             style={{ left: position.left, top: position.top }}
           >
             {user.coverImage && (
-              <img
-                src={user.coverImage}
-                alt=""
-                className="h-24 w-full object-cover"
-              />
+              <img src={user.coverImage} alt="" className="h-24 w-full object-cover" />
             )}
             <div className="-mt-10 px-4 pb-4">
               <img
@@ -106,8 +106,7 @@ export const UserHoverCard: React.FC<UserHoverCardProps> = ({
                 {(user.classOrTitle || user.role === 'LECTURER') && (
                   <p className="mt-0.5 flex items-center gap-1 text-sm text-fb-text-2">
                     <GraduationCap className="h-4 w-4" />
-                    {user.classOrTitle ||
-                      (user.role === 'LECTURER' ? 'Giảng viên' : '')}
+                    {user.classOrTitle || (user.role === 'LECTURER' ? 'Giảng viên' : '')}
                   </p>
                 )}
                 {user.faculty && (

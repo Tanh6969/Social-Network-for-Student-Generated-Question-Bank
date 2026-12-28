@@ -11,6 +11,7 @@ interface AvatarWithFrameProps {
   showLecturerBadge?: boolean;
   onClick?: () => void;
   className?: string;
+  hoverCard?: boolean;
 }
 
 export const AvatarWithFrame: React.FC<AvatarWithFrameProps> = ({
@@ -20,6 +21,7 @@ export const AvatarWithFrame: React.FC<AvatarWithFrameProps> = ({
   showLecturerBadge = true,
   onClick,
   className = '',
+  hoverCard = false,
 }) => {
   const { isPresenceVisible } = useApp();
   const sizeMap = {
@@ -103,7 +105,11 @@ export const AvatarWithFrame: React.FC<AvatarWithFrameProps> = ({
   );
 
   return (
-    <UserHoverCard user={user} disabled={Boolean(user.isSystemAccount)} className="shrink-0">
+    <UserHoverCard
+      user={user}
+      disabled={!hoverCard || Boolean(user.isSystemAccount)}
+      className="shrink-0"
+    >
       {avatar}
     </UserHoverCard>
   );

@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import type { CommentItem } from '../../demo/types';
 import { useApp } from '../../demo/context/AppContext';
 import { AvatarWithFrame } from '../../../shared/components/AvatarWithFrame';
+import { UserName } from '../../../shared/components/UserName';
 import { formatPostTime } from '../postUtils';
 
 export function CommentList({
@@ -139,6 +140,7 @@ function CommentRow({
       <AvatarWithFrame
         user={comment.author}
         size={isReply ? 'xs' : 'sm'}
+        hoverCard
         onClick={openAuthorProfile}
       />
       <div className="min-w-0 flex-1">
@@ -149,13 +151,12 @@ function CommentRow({
               : 'bg-fb-input'
           }`}
         >
-          <button
-            type="button"
+          <UserName
+            user={comment.author}
+            hoverCard
             onClick={openAuthorProfile}
             className="block text-left font-bold text-fb-text hover:underline"
-          >
-            {comment.author.name}
-          </button>
+          />
           {editing ? (
             <textarea
               aria-label="Sửa bình luận"

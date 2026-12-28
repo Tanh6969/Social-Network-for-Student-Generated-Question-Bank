@@ -7,6 +7,7 @@ interface UserNameProps {
   onClick?: () => void;
   className?: string;
   disabled?: boolean;
+  hoverCard?: boolean;
 }
 
 export const UserName: React.FC<UserNameProps> = ({
@@ -14,10 +15,11 @@ export const UserName: React.FC<UserNameProps> = ({
   onClick,
   className = '',
   disabled = false,
+  hoverCard = false,
 }) => (
   <UserHoverCard
     user={user}
-    disabled={disabled || Boolean(user.isSystemAccount)}
+    disabled={!hoverCard || disabled || Boolean(user.isSystemAccount)}
   >
     <button
       type="button"

@@ -234,6 +234,7 @@ export const FeedView: React.FC = () => {
                   <AvatarWithFrame
                     user={post.author}
                     size="md"
+                    hoverCard
                     onClick={
                       isSystemPost
                         ? undefined
@@ -248,6 +249,7 @@ export const FeedView: React.FC = () => {
                       <UserName
                         user={post.author}
                         disabled={isSystemPost}
+                        hoverCard
                         onClick={() => {
                           setViewingUserId(post.author.id);
                           setActiveTab('profile');

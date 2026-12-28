@@ -271,7 +271,7 @@ function PostDetail({
             isSystemPost ? '' : 'cursor-pointer'
           }`}
         >
-          <AvatarWithFrame user={post.author} size="md" />
+          <AvatarWithFrame user={post.author} size="md" hoverCard />
           <div className="min-w-0">
             <h3
               className={`truncate text-sm font-bold text-fb-text ${
@@ -281,6 +281,7 @@ function PostDetail({
               <UserName
                 user={post.author}
                 disabled={isSystemPost}
+                hoverCard
                 className="text-sm font-bold text-fb-text"
               />
             </h3>
