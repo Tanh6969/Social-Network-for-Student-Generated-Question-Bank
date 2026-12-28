@@ -209,6 +209,9 @@ export const FeedView: React.FC = () => {
           )}
         {feedPages.visiblePosts.map((post) => {
           const visibleComments = filterVisibleComments(post.comments);
+          const isSystemPost =
+            Boolean(post.author.isSystemAccount) ||
+            post.author.name.trim().toLocaleLowerCase('vi') === 'hệ thống';
           // Bình luận chưa tải (phiên thật) thì dùng số đếm từ máy chủ.
           const visibleCommentsCount = post.comments
             ? visibleComments.reduce(
@@ -230,19 +233,29 @@ export const FeedView: React.FC = () => {
                   <AvatarWithFrame
                     user={post.author}
                     size="md"
-                    onClick={() => {
-                      setViewingUserId(post.author.id);
-                      setActiveTab('profile');
-                    }}
+                    onClick={
+                      isSystemPost
+                        ? undefined
+                        : () => {
+                            setViewingUserId(post.author.id);
+                            setActiveTab('profile');
+                          }
+                    }
                   />
                   <div>
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span
-                        onClick={() => {
-                          setViewingUserId(post.author.id);
-                          setActiveTab('profile');
-                        }}
-                        className="font-semibold text-[15px] leading-5 text-fb-text hover:underline cursor-pointer"
+                        onClick={
+                          isSystemPost
+                            ? undefined
+                            : () => {
+                                setViewingUserId(post.author.id);
+                                setActiveTab('profile');
+                              }
+                        }
+                        className={`font-semibold text-[15px] leading-5 text-fb-text ${
+                          isSystemPost ? '' : 'hover:underline cursor-pointer'
+                        }`}
                       >
                         {post.author.name}
                       </span>
@@ -253,77 +266,79 @@ export const FeedView: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="relative">
-                  <button
-                    onClick={() =>
-                      setActiveMenuPostId(
-                        activeMenuPostId === post.id ? null : post.id,
-                      )
-                    }
-                    className="p-1.5 rounded-full hover:bg-fb-hover text-fb-text-2"
-                  >
-                    <MoreHorizontal className="w-5 h-5" />
-                  </button>
+                {!isSystemPost && (
+                  <div className="relative">
+                    <button
+                      onClick={() =>
+                        setActiveMenuPostId(
+                          activeMenuPostId === post.id ? null : post.id,
+                        )
+                      }
+                      className="p-1.5 rounded-full hover:bg-fb-hover text-fb-text-2"
+                    >
+                      <MoreHorizontal className="w-5 h-5" />
+                    </button>
 
-                  {activeMenuPostId === post.id && (
-                    <div className="absolute right-0 top-8 bg-fb-card shadow-xl border border-fb-divider rounded-lg py-1 w-48 z-30 text-[15px]">
-                      {post.author.id === currentUser.id ? (
-                        <>
-                          <button
-                            onClick={() => {
-                              openPostComposer(post.id);
-                              setActiveMenuPostId(null);
-                            }}
-                            className="w-full px-3 py-2 text-left hover:bg-fb-hover"
-                          >
-                            Sửa bài viết
-                          </button>
-                          <button
-                            onClick={() => {
-                              if (window.confirm('Xóa bài viết này?'))
-                                deletePost(post.id);
-                              setActiveMenuPostId(null);
-                            }}
-                            className="w-full px-3 py-2 text-left text-fb-danger hover:bg-fb-danger-soft"
-                          >
-                            Xóa bài viết
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            onClick={() => {
-                              openReportModal(
-                                'BÀI VIẾT',
-                                post.id,
-                                post.content.slice(0, 40),
-                              );
-                              setActiveMenuPostId(null);
-                            }}
-                            className="w-full px-3 py-2 text-left text-fb-text hover:bg-fb-hover"
-                          >
-                            Báo cáo bài viết
-                          </button>
-                          <button
-                            onClick={() => {
-                              blockUser(
-                                post.author.id,
-                                'Chặn từ menu bài viết trên Bảng tin',
-                              );
-                              setActiveMenuPostId(null);
-                            }}
-                            className="w-full px-3 py-2 text-left text-fb-danger hover:bg-fb-danger-soft flex items-center gap-1.5 border-t border-fb-divider"
-                          >
-                            <Ban className="w-3.5 h-3.5" />
-                            <span>
-                              Chặn {post.author.name.split(' ').slice(-1)[0]}
-                            </span>
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  )}
-                </div>
+                    {activeMenuPostId === post.id && (
+                      <div className="absolute right-0 top-8 bg-fb-card shadow-xl border border-fb-divider rounded-lg py-1 w-48 z-30 text-[15px]">
+                        {post.author.id === currentUser.id ? (
+                          <>
+                            <button
+                              onClick={() => {
+                                openPostComposer(post.id);
+                                setActiveMenuPostId(null);
+                              }}
+                              className="w-full px-3 py-2 text-left hover:bg-fb-hover"
+                            >
+                              Sửa bài viết
+                            </button>
+                            <button
+                              onClick={() => {
+                                if (window.confirm('Xóa bài viết này?'))
+                                  deletePost(post.id);
+                                setActiveMenuPostId(null);
+                              }}
+                              className="w-full px-3 py-2 text-left text-fb-danger hover:bg-fb-danger-soft"
+                            >
+                              Xóa bài viết
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => {
+                                openReportModal(
+                                  'BÀI VIẾT',
+                                  post.id,
+                                  post.content.slice(0, 40),
+                                );
+                                setActiveMenuPostId(null);
+                              }}
+                              className="w-full px-3 py-2 text-left text-fb-text hover:bg-fb-hover"
+                            >
+                              Báo cáo bài viết
+                            </button>
+                            <button
+                              onClick={() => {
+                                blockUser(
+                                  post.author.id,
+                                  'Chặn từ menu bài viết trên Bảng tin',
+                                );
+                                setActiveMenuPostId(null);
+                              }}
+                              className="w-full px-3 py-2 text-left text-fb-danger hover:bg-fb-danger-soft flex items-center gap-1.5 border-t border-fb-divider"
+                            >
+                              <Ban className="w-3.5 h-3.5" />
+                              <span>
+                                Chặn {post.author.name.split(' ').slice(-1)[0]}
+                              </span>
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Content text */}
@@ -348,8 +363,9 @@ export const FeedView: React.FC = () => {
               )}
 
               {/* Stats Bar */}
-              {(post.likesCount > 0 ||
-                (canInteract && visibleCommentsCount > 0)) && (
+              {!isSystemPost &&
+                (post.likesCount > 0 ||
+                  (canInteract && visibleCommentsCount > 0)) && (
                 <div className="flex items-center justify-between border-b border-fb-divider px-4 py-2.5 text-[15px] text-fb-text-2">
                   <div className="flex items-center gap-1.5">
                     {post.likesCount > 0 && (
@@ -374,7 +390,7 @@ export const FeedView: React.FC = () => {
               )}
 
               {/* Action Buttons: Thích | Bình luận | Chia sẻ */}
-              {canInteract && (
+              {canInteract && !isSystemPost && (
                 <div className="px-2 py-1 flex items-center justify-between text-[15px] font-semibold text-fb-text-2">
                   <button
                     onClick={() => toggleLikePost(post.id)}

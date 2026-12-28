@@ -21,6 +21,9 @@ const DEFAULT_COVER = '/default-cover.svg';
 export function userFromAuthor(author: ApiAuthor, currentUser: User): User {
   const id = author?.user_id != null ? String(author.user_id) : 'unknown';
   if (id === currentUser.id) return currentUser;
+  const isSystemAccount =
+    author?.role === 'SYSTEM' ||
+    author?.full_name?.trim().toLocaleLowerCase('vi') === 'hệ thống';
   return {
     id,
     name: author?.full_name || `Người dùng #${author?.user_id ?? '?'}`,
@@ -38,6 +41,7 @@ export function userFromAuthor(author: ApiAuthor, currentUser: User): User {
     friendsCount: 0,
     followersCount: 0,
     isOnline: false,
+    isSystemAccount,
   };
 }
 

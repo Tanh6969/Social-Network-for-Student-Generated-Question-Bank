@@ -40,6 +40,7 @@ export interface User {
   frameUrl?: string;
   equippedChatEffectId?: string;
   verifiedLecturer?: boolean;
+  isSystemAccount?: boolean;
 }
 
 export type PostType = 'KNOWLEDGE' | 'VIDEO' | 'QUESTION_APPROVED';

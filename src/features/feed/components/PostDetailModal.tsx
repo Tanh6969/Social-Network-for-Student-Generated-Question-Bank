@@ -102,6 +102,9 @@ function PostDetail({
   const visibleCommentsCount = post.comments
     ? visibleComments.reduce((sum, c) => sum + 1 + (c.replies?.length ?? 0), 0)
     : post.commentsCount;
+  const isSystemPost =
+    Boolean(post.author.isSystemAccount) ||
+    post.author.name.trim().toLocaleLowerCase('vi') === 'hệ thống';
 
   const submitComment = async () => {
     if (!commentInput.trim() || commentBusy) return;
@@ -252,18 +255,28 @@ function PostDetail({
 
       <div className="flex items-center justify-between border-b border-fb-divider p-4">
         <div
-          onClick={() => {
-            close();
-            setViewingUserId(
-              post.author.id === currentUser.id ? null : post.author.id,
-            );
-            setActiveTab('profile');
-          }}
-          className="flex min-w-0 items-center gap-3 cursor-pointer"
+          onClick={
+            isSystemPost
+              ? undefined
+              : () => {
+                  close();
+                  setViewingUserId(
+                    post.author.id === currentUser.id ? null : post.author.id,
+                  );
+                  setActiveTab('profile');
+                }
+          }
+          className={`flex min-w-0 items-center gap-3 ${
+            isSystemPost ? '' : 'cursor-pointer'
+          }`}
         >
           <AvatarWithFrame user={post.author} size="md" />
           <div className="min-w-0">
-            <h3 className="truncate text-sm font-bold text-fb-text hover:underline">
+            <h3
+              className={`truncate text-sm font-bold text-fb-text ${
+                isSystemPost ? '' : 'hover:underline'
+              }`}
+            >
               {post.author.name}
             </h3>
             <span className="flex items-center gap-1 text-xs text-fb-text-2">
@@ -274,7 +287,7 @@ function PostDetail({
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {post.author.id !== currentUser.id && (
+          {!isSystemPost && post.author.id !== currentUser.id && (
             <button
               type="button"
               onClick={() =>
@@ -335,7 +348,7 @@ function PostDetail({
         {post.documents?.length ? (
           <PostDocuments documents={post.documents} />
         ) : null}
-        {(post.likesCount > 0 || visibleCommentsCount > 0) && (
+        {!isSystemPost && (post.likesCount > 0 || visibleCommentsCount > 0) && (
           <div className="flex items-center justify-between border-t border-fb-divider pt-2.5 text-xs text-fb-text-2">
             <div className="flex items-center gap-1.5">
               {post.likesCount > 0 && (
@@ -352,6 +365,7 @@ function PostDetail({
             )}
           </div>
         )}
+        {!isSystemPost && (
         <div className="flex items-center gap-1 border-y border-fb-divider py-1 text-xs">
           <button
             type="button"
@@ -380,7 +394,8 @@ function PostDetail({
             <span>Bình luận</span>
           </button>
         </div>
-        {visibleComments.length ? (
+        )}
+        {!isSystemPost && (visibleComments.length ? (
           <CommentList
             postId={post.id}
             comments={visibleComments}
@@ -393,9 +408,9 @@ function PostDetail({
           <p className="py-6 text-center text-xs text-fb-text-2">
             Chưa có bình luận.
           </p>
-        )}
+        ))}
       </div>
-      {replyTarget && (
+      {!isSystemPost && replyTarget && (
         <div className="flex items-center justify-between px-4 pb-1 text-xs text-fb-blue">
           <span>Đang trả lời {replyTarget.author.name}</span>
           <button
@@ -407,6 +422,7 @@ function PostDetail({
           </button>
         </div>
       )}
+      {!isSystemPost && (
       <div className="flex items-center gap-2 border-t border-fb-divider p-3">
         <AvatarWithFrame user={currentUser} size="sm" />
         <input
@@ -435,6 +451,7 @@ function PostDetail({
           <Send className="h-4 w-4" />
         </button>
       </div>
+      )}
     </div>
   );
 
