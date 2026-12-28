@@ -105,6 +105,15 @@ export const ProfileView: React.FC = () => {
   const targetUser: User = viewingUserId
     ? getUserById(viewingUserId)
     : currentUser;
+
+  useEffect(() => {
+    const frameId = window.requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    });
+
+    return () => window.cancelAnimationFrame(frameId);
+  }, [targetUser.id]);
+
   const isMe = targetUser.id === currentUser.id;
   useEffect(() => {
     if (
