@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useApp } from '../../demo/context/AppContext';
 import { AvatarWithFrame } from '../../../shared/components/AvatarWithFrame';
+import { UserName } from '../../../shared/components/UserName';
 import { PostContent } from './PostContent';
 import { PostMediaGallery } from './PostMediaGallery';
 import { PostDocuments } from './PostDocuments';
@@ -244,21 +245,17 @@ export const FeedView: React.FC = () => {
                   />
                   <div>
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span
-                        onClick={
-                          isSystemPost
-                            ? undefined
-                            : () => {
-                                setViewingUserId(post.author.id);
-                                setActiveTab('profile');
-                              }
-                        }
+                      <UserName
+                        user={post.author}
+                        disabled={isSystemPost}
+                        onClick={() => {
+                          setViewingUserId(post.author.id);
+                          setActiveTab('profile');
+                        }}
                         className={`font-semibold text-[15px] leading-5 text-fb-text ${
-                          isSystemPost ? '' : 'hover:underline cursor-pointer'
+                          isSystemPost ? 'cursor-default' : 'hover:underline cursor-pointer'
                         }`}
-                      >
-                        {post.author.name}
-                      </span>
+                      />
                     </div>
                     <div className="flex items-center gap-1.5 text-[13px] text-fb-text-2">
                       <span>{formatPostTime(post.createdAt)}</span>

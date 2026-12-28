@@ -2,6 +2,7 @@ import React from 'react';
 import { User } from '../../features/demo/types';
 import { BadgeCheck } from 'lucide-react';
 import { useApp } from '../../features/demo/context/AppContext';
+import { UserHoverCard } from './UserHoverCard';
 
 interface AvatarWithFrameProps {
   user: User;
@@ -47,7 +48,7 @@ export const AvatarWithFrame: React.FC<AvatarWithFrameProps> = ({
     return '';
   };
 
-  return (
+  const avatar = (
     <div
       onClick={onClick}
       className={`relative inline-flex shrink-0 items-center justify-center rounded-full ${onClick ? 'cursor-pointer' : ''} ${className}`}
@@ -99,5 +100,11 @@ export const AvatarWithFrame: React.FC<AvatarWithFrameProps> = ({
         </span>
       )}
     </div>
+  );
+
+  return (
+    <UserHoverCard user={user} disabled={Boolean(user.isSystemAccount)} className="shrink-0">
+      {avatar}
+    </UserHoverCard>
   );
 };

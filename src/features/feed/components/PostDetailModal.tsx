@@ -19,6 +19,7 @@ import { CommentList } from './CommentList';
 import { PostContent } from './PostContent';
 import { PostDocuments } from './PostDocuments';
 import { formatPostTime } from '../postUtils';
+import { UserName } from '../../../shared/components/UserName';
 
 export function PostDetailModal() {
   const { activePostDetail, activePostMediaIndex, activePostCommentFocus } =
@@ -277,7 +278,11 @@ function PostDetail({
                 isSystemPost ? '' : 'hover:underline'
               }`}
             >
-              {post.author.name}
+              <UserName
+                user={post.author}
+                disabled={isSystemPost}
+                className="text-sm font-bold text-fb-text"
+              />
             </h3>
             <span className="flex items-center gap-1 text-xs text-fb-text-2">
               <span>{formatPostTime(post.createdAt)}</span>
